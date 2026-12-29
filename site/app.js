@@ -7,15 +7,21 @@
   const GATE = [, ['#fff', '#111'], ['#111', '#fff'], ['#d3122b', '#fff'], ['#1455b8', '#fff'], ['#f3cf1d', '#111'], ['#1c7f3c', '#fff'], ['#ee7d1a', '#111'], ['#f49ab9', '#111']];
   const cap = h => `<span class="f" style="background:${GATE[h.gate]?.[0] || '#fff'};color:${GATE[h.gate]?.[1] || '#111'}">${+h.num}</span>`;
   const KIND = ['馬連', 'ワイド', '馬単', '三連複', '三連単', '複勝'], still = matchMedia('(prefers-reduced-motion:reduce)');
-  const st = { view: 'race', key: null, kind: '馬連', how: 'sim', odds: {}, out: {}, tk: {}, pace: '', front: 0, inn: 0, see: {}, open: null, show: 40 };
+  const st = { view: 'race', key: null, kind: '馬連', how: 'sim', sort: 'no', odds: {}, out: {}, tk: {}, pace: '', front: 0, inn: 0, see: {}, open: null, show: 40 };
   let D = null, log = [], test = null, cur = null, anim = 0;
+
+  /* ---------- 自信の星（過去の的中率で区切りを決めたもの） ---------- */
+  const starOf = r => { const p = Math.max(0, ...r.runners.filter(h => h.p && !h.out).map(h => h.ps)); return [0.25, 0.35, 0.45, 0.6].filter(x => p >= x).length + 1; };
+  const stars = n => `<span class="star" role="img" aria-label="自信 5段階の${n}">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
+  const WORD = ['', '難解', 'やや難解', 'ふつう', '自信あり', 'かなり自信あり'];
 
   /* ---------- 予想 ---------- */
   const group = r => r.date + '|' + r.venue;
   function pickRace(r) {
     cancelAnimationFrame(anim); $('run').disabled = false; st.key = r.key; $('day').value = group(r);
-    $('cards').innerHTML = D.races.filter(x => group(x) === group(r)).map(x => { const t = x.runners.filter(h => h.p).sort((a, b) => b.ps - a.ps)[0]; return `<button data-r="${esc(x.key)}" aria-pressed="${x === r}"><span>${x.no}R <span style="font-weight:400">${clock(x.post)}</span></span><span style="justify-self:end">${t ? cap(t) : ''}</span><strong>${t ? pct(t.ps, 0) : ''}</strong><small>${t ? esc(t.horse) : ''}</small></button>`; }).join('');
+    $('cards').innerHTML = D.races.filter(x => group(x) === group(r)).sort((x, y) => st.sort === 'star' ? Math.max(...y.runners.map(h => h.ps || 0)) - Math.max(...x.runners.map(h => h.ps || 0)) : x.no - y.no).map(x => { const t = x.runners.filter(h => h.p).sort((a, b) => b.ps - a.ps)[0]; return `<button data-r="${esc(x.key)}" aria-pressed="${x === r}"><span>${x.no}R <span style="font-weight:400">${clock(x.post)}</span></span><span style="justify-self:end">${t ? cap(t) : ''}</span><strong>${t ? pct(t.ps, 0) : ''}</strong><small>${t ? esc(t.horse) : ''}</small>${stars(starOf(x))}</button>`; }).join('');
     $('title').textContent = `${r.venue} ${r.no}R　${r.dist}m`;
+    { const n = starOf(r), s = test.stars[n - 1]; $('conf').innerHTML = `${stars(n)} <b>${WORD[n]}</b>　<span>過去の★${n}のレースでは、1位の馬が${pct(s.単勝[0], 0)}勝っています</span>`; }
     $('cond').textContent = [r.cls, clock(r.post) && clock(r.post) + '発走', r.turn + '回り', r.going && '馬場 ' + r.going, r.runners.length + '頭'].filter(Boolean).join('・');
     calc();
   }
@@ -151,6 +157,7 @@
     const top = r => r.s ? r.s[0] : [r.n[0], r.p[0]], ans = log.filter(r => r.w), hit = ans.filter(r => r.w[top(r)[0]]), ret = hit.reduce((s, r) => s + r.w[top(r)[0]], 0);
     $('tb').innerHTML = `<h3 style="margin-top:12px">毎朝出した予想の成績</h3><div class="sc"><div><small>結果が出たレース</small><strong>${ans.length}</strong></div><div><small>1位の的中</small><strong>${ans.length ? pct(hit.length / ans.length, 0) : '–'}</strong></div><div><small>単勝の回収率</small><strong>${ans.length ? (ret / ans.length).toFixed(0) + '%' : '–'}</strong></div></div><p class="m">${ans.length ? `発走前に記録した予想だけを数えています。${ans.length < 500 ? '500レースくらいたまるまでは、運のぶれが大きい数字です。' : ''}` : '発走前に記録した予想だけを数えます。最初の結果は翌朝に出ます。'}</p>
     ${ans.length ? `<div class="scroll"><table class="lg"><thead><tr><th>最近の結果</th><th>予想1位</th><th>確率</th><th>勝ち馬</th><th>払戻</th></tr></thead><tbody>${ans.slice(-12).reverse().map(r => { const [d, v, no] = r.k.split('|'), w = Object.entries(r.w); return `<tr><td>${jd(d)} ${esc(v)}${+no}R</td><td>${+top(r)[0]}番</td><td>${pct(top(r)[1], 0)}</td><td>${r.w[top(r)[0]] ? '<b style="color:var(--red)">的中</b>' : w.map(a => +a[0] + '番').join('・')}</td><td>${w.map(a => (+a[1]).toLocaleString() + '円').join('・')}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    <h3 style="margin-top:34px">星ごとの的中率</h3><p class="m">${esc(t.starsFrom)}の${t.stars.reduce((s, x) => s + x.n, 0).toLocaleString()}レースを、毎月それより前のデータだけで予想した結果です。</p><div class="scroll"><table class="lg"><thead><tr><th>自信</th><th>レース数</th><th>単勝1点</th><th>馬単1点</th><th>三連複1点</th><th>三連単3点</th></tr></thead><tbody>${[...t.stars].reverse().map(s => `<tr><td>${stars(s.star)}</td><td>${s.n.toLocaleString()}<br><small>${pct(s.share, 0)}</small></td>${['単勝', '馬単', '三連複', '三連単'].map(k => `<td><b>${pct(s[k][0], 0)}</b><br><small>回収 ${pct(s[k][1], 0)}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="m">太字が的中率です。星は「当たりやすさ」で、「もうかりやすさ」ではありません。どの星でも、回収率は100%に届いていません。</p>
     <h3 style="margin-top:34px">展開シミュレーションの実力</h3><div class="sc"><div><small>1位の的中</small><strong>${pct(t.stage.hit, 0)}</strong></div><div><small>単勝の回収率</small><strong>${pct(t.stage.roi, 0)}</strong></div><div><small>最初に先頭の馬を的中</small><strong>${pct(t.stage.lead, 0)}</strong></div></div><p class="m">1位の馬の成績です。最初に先頭へ立つ馬は、適当に選ぶと${pct(t.stage.leadRnd, 0)}しか当たりません。</p>
     <h3 style="margin-top:34px">過去レースでの検証：勝ち馬につけていた確率（平均）</h3><div class="sc">${[['オッズだけ', t.ll.market], ['AIだけ', t.ll.model], ['両方まぜる', t.ll.blend]].map(([n, v]) => `<div><small>${n}</small><strong>${pct(g(v))}</strong></div>`).join('')}</div><p class="m">高いほど良い予想です。全頭を同じ確率にすると約9%になります。（対数尤度の幾何平均）</p>
     <h3 style="margin-top:34px">AIの「◯%」は本当か</h3><div class="led">${t.cal.map(c => `<div class="st"><div><b>AIが約${pct(c.p, 0)}と言った馬</b><br><small>${c.n.toLocaleString()}頭・実際に勝ったのは <b>${pct(c.a, 0)}</b></small></div><div class="ax"><i style="left:0;width:${c.a * 100 / .6}%"></i><u style="left:${c.p * 100 / .6}%"></u></div></div>`).join('')}</div><p class="m">赤い線がAIの言った確率、帯が実際に勝った割合です。帯の先が線に近いほど正直な予想です。</p>
@@ -172,6 +179,7 @@
     addEventListener('hashchange', show);
     $('day').onchange = e => pickRace(next(D.races.filter(r => group(r) === e.target.value)));
     $('cards').onclick = e => { const b = e.target.closest('[data-r]'); if (b) pickRace(D.races.find(r => r.key === b.dataset.r)); };
+    $('sortr').onchange = e => { st.sort = e.target.value; pickRace(D.races.find(r => r.key === st.key)); };
     $('run').onclick = runOne;
     for (const k of ['pace', 'front', 'inn']) $(k).onchange = e => { st[k] = e.target.value; st.how = $('how').value = 'sim'; cancelAnimationFrame(anim); $('run').disabled = false; calc(); };
     $('list').addEventListener('toggle', e => { const d = e.target.dataset?.d; if (d) st.see[st.key + d] = e.target.open; }, true);
@@ -193,7 +201,7 @@
     try { [D, log, test] = await Promise.all([get('data.json'), get('log.json'), get('test.json')]); } catch { $('srcText').textContent = '予想を読み込めませんでした。ページを開き直してください。'; return; }
     $('srcText').textContent = `${D.updated.replace(/-/g, '/')} 更新・公式データの${jd(D.last)}までの結果を反映`;
     wire(); drawHorses(); drawTest();
-    if (!D.races.length) { $('title').textContent = '今日は南関の開催がありません'; $('cond').textContent = '次の出馬表が出ると、ここに予想が並びます。'; for (const i of ['day', 'run', 'oval']) $(i).style.display = 'none'; document.querySelector('#v-race > .in').hidden = true; return; }
+    if (!D.races.length) { $('title').textContent = '今日は南関の開催がありません'; $('cond').textContent = '次の出馬表が出ると、ここに予想が並びます。'; for (const i of ['day', 'run', 'oval', 'sortr']) $(i).style.display = 'none'; document.querySelector('#v-race > .in').hidden = true; return; }
     $('day').innerHTML = [...new Map(D.races.map(r => [group(r), r])).values()].map(r => `<option value="${esc(group(r))}">${jd(r.date)}（${wd(r.date)}）${esc(r.venue)}</option>`).join('');
     pickRace(D.races.find(r => r.key === st.key) || next(D.races));
   };
