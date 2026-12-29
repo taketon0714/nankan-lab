@@ -12,5 +12,10 @@
     const r4=rank(P.s.map((s,i)=>C.b[0]*d1[i]+C.b[1]*s+C.b[2]*P.e[i]+pick(C.r4))),d4=dm(r4);
     const f=P.s.map((s,i)=>C.c[0]*s+C.c[1]*d4[i]+C.c[2]*d1[i]+C.c[3]*d1[i]*z-fr*d1[i]-inn*P.g[i]+pick(C.rf));
     return{r1,r4,f,z}}
-  root.RaceSim={prep,run,rank,dm,paceX};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // その日の終わったレースから馬場の偏りを推定（単位は「日ごとのばらつき」何個ぶんか。少ないレース数では0に寄せる）
+  // R: [{s,g,p1,p4,y}] 実力・枠順・最初のコーナーと4コーナーの位置(0〜1)・走りの良さ(1600m換算秒、速いほど大)
+  function bias(R,C){const m=C.rf.reduce((x,y)=>x+y,0)/C.rf.length,v=C.rf.reduce((x,y)=>x+(y-m)**2,0)/C.rf.length/(C.lam||.7)**2;let a=v/C.uf**2,b=0,c=v/C.ug**2,d=0;
+    for(const r of R){const s=dm(r.s),g=dm(r.g),p1=dm(r.p1),p4=dm(r.p4),y=dm(r.y);for(let i=0;i<s.length;i++){const e=y[i]-(C.c[0]*s[i]+C.c[1]*p4[i]+C.c[2]*p1[i]);a+=p1[i]**2;b-=p1[i]*e;c+=g[i]**2;d-=g[i]*e}}
+    return{front:b/a/C.uf,inn:d/c/C.ug,n:R.length}}
+  root.RaceSim={prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);

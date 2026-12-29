@@ -1,5 +1,5 @@
 # 開催中のオッズを約3分おきに取り、live ブランチの odds.json に置く（公式の上限は当日ファイルが2分に1回）
-import csv,io,json,os,subprocess,sys,time,urllib.request,zipfile
+import csv,io,json,os,re,subprocess,sys,time,urllib.request,zipfile
 from datetime import datetime,timedelta,timezone
 JST=timezone(timedelta(hours=9)); now=lambda:datetime.now(JST)
 B='https://www.keiba.go.jp/KeibaWeb/DataDownload/'; N={'大井','船橋','川崎','浦和'}
@@ -22,18 +22,32 @@ def odds():
         if t in 'qwt': v.sort()
         D.setdefault(key(r),{}).setdefault(t,{})['-'.join(map(str,v))]=o
     return D
-def push(D):
+def results(z):
+    # 終わったレースの着順・タイム・最初と最後のコーナーの通過順、いまの馬場状態、出走取消
+    d=now().strftime('%Y%m%d'); X={}
+    for r in rows(z,'racelist'):
+        if r['競馬場'].strip() not in N or r['競走年月日'].strip()!=d: continue
+        c=[r.get(f'コーナー通過順{j}') or '' for j in range(1,9)]; c=[[int(x) for x in re.findall(r'\d+',s)] for s in c if s]
+        X[key(r)]={'g':r['馬場'].strip(),'w':r['天候'].strip(),'c':[c[0],c[-1]] if c else [],'f':{},'x':[]}
+    for h in rows(z,'horselist'):
+        if h['競馬場'].strip() not in N or key(h) not in X: continue
+        t=h['タイム'].strip(); f=h['着順'].strip(); x=X[key(h)]
+        if f.isdigit(): x['f'][int(h['馬番'])]=[int(f),int(t[:-3] or 0)*60+int(t[-3:])/10 if t.isdigit() else None]
+        elif h['着差'].strip() in ('出走取消','競走除外'): x['x'].append(int(h['馬番']))
+    return X
+def push(D,X):
     os.makedirs(OUT,exist_ok=True); g=lambda *a:subprocess.run(['git','-C',OUT,*a],check=True,stdout=subprocess.DEVNULL)
-    with open(os.path.join(OUT,'odds.json'),'w') as f: json.dump({'t':now().strftime('%Y-%m-%d %H:%M'),'r':D},f,separators=(',',':'))
+    with open(os.path.join(OUT,'odds.json'),'w') as f: json.dump({'t':now().strftime('%Y-%m-%d %H:%M'),'r':D,'d':X},f,separators=(',',':'))
     if os.environ.get('GH_TOKEN') is None: return
     if not os.path.isdir(os.path.join(OUT,'.git')): g('init','-q','-b','live'); g('config','user.name','github-actions[bot]'); g('config','user.email','41898282+github-actions[bot]@users.noreply.github.com')
     g('add','odds.json'); has=subprocess.run(['git','-C',OUT,'rev-parse','-q','--verify','HEAD'],stdout=subprocess.DEVNULL).returncode==0
     g('commit','-q','-m','オッズ',*(['--amend'] if has else []),'--allow-empty')
     g('push','-q','-f',f"https://x-access-token:{os.environ['GH_TOKEN']}@github.com/{os.environ['GITHUB_REPOSITORY']}.git",'live')
 def main():
-    if ONCE: D=odds(); push(D); print(now(),len(D),'レース'); return
+    if ONCE: D=odds(); push(D,results(get('Race'))); print(now(),len(D),'レース'); return
     d=now().strftime('%Y%m%d'); P=[]
-    for r in rows(get('Race'),'racelist'):
+    z=get('Race'); X=results(z); last=time.time()
+    for r in rows(z,'racelist'):
         if r['競馬場'].strip() in N and r['競走年月日'].strip()==d and r['発走時刻'].strip().isdigit():
             h=r['発走時刻'].strip().zfill(4); P.append(now().replace(hour=int(h[:2]),minute=int(h[2:]),second=0))
     if not P: print('今日は南関の開催なし'); return
@@ -42,7 +56,10 @@ def main():
     while now()<end:
         if now()<first: time.sleep(min(600,max(5,(first-now()).total_seconds()))); continue
         t=time.time()
-        try: D=odds(); push(D); bad=0; print(now().strftime('%H:%M:%S'),len(D),'レース',flush=True)
+        try:
+            if t-last>=125: X=results(get('Race')); last=t
+        except Exception as e: print('結果の取得に失敗',type(e).__name__,flush=True)
+        try: D=odds(); push(D,X); bad=0; print(now().strftime('%H:%M:%S'),len(D),'レース',flush=True)
         except Exception as e:
             bad+=1; print(now().strftime('%H:%M:%S'),'失敗',type(e).__name__,flush=True)
             if bad>=8: raise SystemExit('続けて失敗したので終了')

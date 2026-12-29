@@ -30,11 +30,25 @@
   const liveOf = r => live?.r?.[r.key];
   // 単勝オッズが出そろっているのに1頭だけ無い馬は、取消とみなす
   const gone = (r, h) => { const s = liveOf(r)?.s; return !!s && Object.keys(s).length >= 4 && !(h.num in s); };
-  const isOut = (r, h) => { const o = st.out[r.key] || {}; return h.num in o ? o[h.num] : h.out || gone(r, h); };
+  const isOut = (r, h) => { const o = st.out[r.key] || {}; return h.num in o ? o[h.num] : h.out || !!live?.d?.[r.key]?.x?.includes(h.num) || gone(r, h); };
+  // 今日の終わったレースから、馬場の偏りと3着以内率を出す
+  function today(r) {
+    const Q = D.races.filter(x => x.date === r.date && x.venue === r.venue && x.key !== r.key && live?.d?.[x.key]?.c?.length === 2 && Object.keys(live.d[x.key].f).length >= 5), B = [], c = [[0, 0], [0, 0], [0, 0], [0, 0]];
+    for (const q of Q) {
+      const d = live.d[q.key], [o1, o4] = d.c, H = q.runners.filter(h => h.p && d.f[h.num]?.[1] && o1.includes(h.num) && o4.includes(h.num)); if (H.length < 5) continue;
+      const n = H.length, k = o4.length - 1, best = Math.min(...H.map(h => d.f[h.num][1])), g = H.map((_, i) => i / (n - 1)), p4 = H.map(h => o4.indexOf(h.num) / k);
+      B.push({ s: H.map(h => h.s), g, p1: H.map(h => o1.indexOf(h.num) / (o1.length - 1)), p4, y: H.map(h => -Math.min((d.f[h.num][1] - best) * 1600 / q.dist, 6)) });
+      H.forEach((h, i) => [p4[i] <= 0.3, p4[i] >= 0.6, g[i] <= 0.34, g[i] >= 0.66].forEach((t, j) => { if (t) { c[j][1]++; if (d.f[h.num][0] <= 3) c[j][0]++; } }));
+    }
+    if (!B.length) return null; const b = S.bias(B, D.stage), lim = x => Math.max(-2, Math.min(2, x));
+    return { n: B.length, front: lim((b.front - 0.2) * 0.5), inn: lim(b.inn * 0.5), rate: c.map(x => x[1] ? x[0] / x[1] : null), going: Q.length ? live.d[Q[Q.length - 1].key].g : '' };
+  }
+  const setting = k => st[k] === 'auto' ? cur0?.[k] ?? 0 : +st[k]; let cur0 = null;
   const winOdds = (r, h) => { const o = st.odds[r.key] || {}; return h.num in o ? o[h.num] : liveOf(r)?.s?.[h.num] ?? h.odds; };
   function drawStamp(err) {
     const r = cur?.r, l = r && liveOf(r); $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　3分ごとに自動で読み直します` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : 'このレースのオッズはまだ発売前か、取得前です';
     $('live').className = l ? 'on' : '';
+    const f = r && live?.d?.[r.key]?.f, z = f && Object.entries(f).sort((x, y) => x[1][0] - y[1][0]).slice(0, 3); $('done').innerHTML = z?.length ? `<b>結果</b> ${z.map(([n, v]) => `<span class="bk">${v[0]}着 ${cap(r.runners.find(h => h.num === +n) || { num: n })}</span>`).join(' ')}` : '';
   }
   // 組み合わせの確率：シミュレーションの出現回数（少ない目は勝率からの理論値で補う）
   function combos(sim, nums) {
@@ -67,6 +81,7 @@
   }
   function calc(quiet) {
     const r = D.races.find(x => x.key === st.key);
+    cur0 = today(r);
     const L = r.runners.filter(h => h.p && !isOut(r, h));
     if (L.length < 2) { cur = null; $('list').innerHTML = '<p>2頭以上いないと計算できません。除外を外してください。</p>'; $('tick').innerHTML = ''; return; }
     const odds = L.map(h => winOdds(r, h)), full = odds.every(o => o >= 1), nums = L.map(h => h.num);
@@ -80,10 +95,10 @@
     const hand = r.runners.some(h => liveOf(r)?.s?.[h.num] && !L.includes(h)); // 市場では走る馬を手で外したとき、期待値は出さない
     const ai = L.reduce((s, h) => s + h.p, 0), fair = full && !hand ? K.blend(L.map(h => h.p / ai), K.market(odds), D.ab) : null, same = quiet && cur?.r === r && cur.L.length === L.length;
     cur = { r, L, odds, full, fair, P, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums), hand, ev: hand ? {} : fairEV(r, { T: sim.T, m: sim.m, win: sim.win }, nums) };
-    drawPick(); drawFlow(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
+    drawPick(); drawFlow(); drawToday(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
   }
   // 展開シミュレーションを1万回
-  const opt = () => ({ z: st.pace === '' ? undefined : +st.pace, front: +st.front, inn: +st.inn });
+  const opt = () => ({ z: st.pace === '' ? undefined : +st.pace, front: setting('front'), inn: setting('inn') });
   function develop(P, n, m = 10000) {
     const U = K.rng(9), win = Array(n).fill(0), top3 = Array(n).fill(0), lead = Array(n).fill(0), four = Array(n).fill(0), T = new Map(), O = opt(); let fast = 0, slow = 0;
     for (let q = 0; q < m; q++) {
@@ -100,6 +115,13 @@
     const pace = [st.pace !== '' ? { '1.3': '速い（指定）', '0': 'ふつう（指定）', '-1.3': '遅い（指定）' }[st.pace] : dev.fast - dev.slow > 0.12 ? '速め' : dev.slow - dev.fast > 0.12 ? '遅め' : '平均くらい', st.pace !== '' ? '' : pc.map(x => x[0] + ' ' + pct(x[1], 0)).join('・')], k = one[0], tri = [Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100 - 1].filter(i => i >= 0);
     const row = a => a.map(i => cap(L[i])).join('');
     $('flow').innerHTML = `<div><small>最初に前へ行きそう</small><p>${row(lead.slice(0, 3))}</p><small>先頭になった割合 ${lead.slice(0, 3).map(i => pct(dev.lead[i], 0)).join('・')}</small></div><div><small>4コーナーで前にいる</small><p>${row(four.slice(0, 4))}</p><small>平均の位置が前の順</small></div><div><small>1着が多い</small><p>${row(win.slice(0, 3))}</p><small>${win.slice(0, 3).map(i => pct(dev.win[i], 0)).join('・')}</small></div><div><small>ペース</small><p class="big">${pace[0]}</p><small>いつも先頭争いをする馬${nige}頭、前めの馬${senko}頭${pace[1] ? '<br>' + pace[1] : ''}</small></div><div><small>一番多かった決着</small><p>${row(tri)}</p><small>1万回のうち${one[1].toLocaleString()}回</small></div>`;
+  }
+  function drawToday() {
+    const t = cur0, base = D.trend?.[cur.r.venue]?.base, nm = ['4コーナーで前', '4コーナーで後ろ', '内の馬番', '外の馬番'], d = live?.d?.[cur.r.key], now = d && (d.g || d.w) ? `今の馬場 <b>${esc(d.g || '–')}</b>${d.w ? '・' + esc(d.w) : ''}` : '';
+    if (!t || !base) { $('today').innerHTML = now ? `<p>${now}</p><small>今日の前残り・差しの傾向は、1レース終わると出ます。</small>` : '<small>今日の馬場の傾向は、開催が始まって1レース終わると出ます。</small>'; return; }
+    const w = (x, a, b) => x >= 0.7 ? 'かなり' + a : x >= 0.3 ? 'やや' + a : x <= -0.7 ? 'かなり' + b : x <= -0.3 ? 'やや' + b : '';
+    const say = [w(t.front, '前残り', '差し有利'), w(t.inn, '内有利', '外有利')].filter(Boolean).join('・') || 'はっきりした偏りなし';
+    $('today').innerHTML = `<p><b>今日の馬場（${t.n}レース終了）：<span class="say">${say}</span></b>　${now}</p><div class="tr">${nm.map((n, i) => `<span>${n} <b>${t.rate[i] === null ? '–' : pct(t.rate[i], 0)}</b><small>（ふだん${pct(base[i], 0)}）</small></span>`).join('')}</div><small>3着以内に入った割合。強い馬がたまたま前にいた影響は除いて判定しています。上の「前と後ろ」「内と外」で「今日の結果に合わせる」を選ぶと、シミュレーションに反映します。過去の検証では反映すると的中率が少し下がったので、最初は切ってあります。${t.n < 4 ? 'まだレースが少ないので、変わりやすい判定です。' : ''}</small>`;
   }
   function drawTrend() {
     const t = D.trend?.[cur.r.venue]; if (!t || !t.races) { $('trend').innerHTML = ''; return; }
