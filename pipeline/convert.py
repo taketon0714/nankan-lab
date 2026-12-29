@@ -59,4 +59,19 @@ for f in fs:
             k='%s-%s-%s|%s|%d'%(r['競走年月日'][:4],r['競走年月日'][4:6],r['競走年月日'][6:],r['競馬場'].strip(),int(r['レース番号']))
             try: P.setdefault(k,{})[int(r['単勝組番'])]=int(r['単勝払戻金（円）'].replace(',',''))
             except ValueError: pass
+# 連系の払戻（馬単 u・三連複 t・三連単 x）
+Q={}
+def yen(s):
+    try: return int(s.replace(',',''))
+    except ValueError: return None
+for f in fs:
+    for r in rows(f,'payback'):
+        if r['競馬場'].strip() not in N: continue
+        k='%s-%s-%s|%s|%d'%(r['競走年月日'][:4],r['競走年月日'][4:6],r['競走年月日'][6:],r['競馬場'].strip(),int(r['レース番号']))
+        for t,cs,m in (('u',['馬単組番1','馬単組番2'],'馬単払戻金（円）'),('t',[f'３連複組番馬番{j}' for j in (1,2,3)],'３連複払戻金（円）'),('x',[f'３連単組番馬番{j}' for j in (1,2,3)],'３連単払戻金（円）')):
+            v=[yen(r[x]) for x in cs]; y=yen(r[m])
+            if None in v or y is None: continue
+            if t=='t': v.sort()
+            Q.setdefault(k,{}).setdefault(t,{})['-'.join(map(str,v))]=y
+json.dump(Q,open(os.path.join(os.path.dirname(os.path.abspath(out)),'paycombo.json'),'w'))
 json.dump(P,open(os.path.join(os.path.dirname(os.path.abspath(out)),'payback.json'),'w'))

@@ -1,6 +1,6 @@
 // 毎朝の予想：all.csv + coef.json + payback.json + (前回の log.json) → data.json, log.json, summary.txt
 const fs=require('fs'),M=require('./model.js'),K=M.K,S=require('../site/race.js'),{paceTable}=require('./pace.js');const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch{if(d===undefined)throw Error('読めない: '+f);return d}};
-const coef=read('coef.json'),stage=read('stage.json'),pay=read('payback.json'),log=read('../site/log.json');
+const coef=read('coef.json'),stage=read('stage.json'),pay=read('payback.json'),combo=read('paycombo.json'),log=read('../site/log.json');
 const now=new Date(Date.now()+9*36e5),today=now.toISOString().slice(0,10),stamp=now.toISOString().slice(0,16).replace('T',' ');
 const c=K.parseCSV(fs.readFileSync('all.csv','utf8')),{races}=K.buildRaces(c,K.guessMap(c.header));
 const done=races.filter(r=>r.done),up=races.filter(r=>M.NAN.has(r.venue)&&!r.done&&r.date>=today);
@@ -27,12 +27,16 @@ const why=v=>Object.entries(GR).map(([k,a])=>[k,rd(a.reduce((s,x)=>{const i=coef
 const share=(L,sel)=>{let a=0,b=0;for(const r of L){const f=r.runners.filter(h=>h.finish);if(f.length<6)continue;f.forEach((h,i)=>{if(sel(h,i,f.length)){b++;if(h.finish<=3)a++}})}return b?rd(a/b,3):null};
 const F1=h=>h.pos4!=null&&h.pos4<=.3,B1=h=>h.pos4!=null&&h.pos4>=.6,I1=(h,i,n)=>i/(n-1)<=.34,O1=(h,i,n)=>i/(n-1)>=.66;
 const trend=Object.fromEntries([...new Set(up.map(r=>r.venue))].map(v=>{const V=done.filter(r=>r.venue===v&&r.date<today),d=[...new Set(V.map(r=>r.date))].slice(-5),L=V.filter(r=>d.includes(r.date)),s=[F1,B1,I1,O1];return[v,{days:d,races:L.length,now:s.map(f=>share(L,f)),base:s.map(f=>share(V,f))}]}));
-const out=up.map(r=>{const {L,X}=M.features(f,fig,hist,r,P),Xs=X.map(v=>coef.cols.map(c=>v[c])),p=M.score(Xs,coef.b),Q=X.map((v,i)=>({s:Xs[i].reduce((s,x,k)=>s+x*coef.b[k],0),e:.5+v[6],g:X.length>1?i/(X.length-1):0})),P0=S.prep(Q,stage),R0=K.rng(9),w=X.map(()=>.5);for(let i=0;i<10000;i++){const f=S.run(P0,stage,R0).f;w[f.indexOf(Math.max(...f))]++}const ps=w.map(x=>x/(10000+X.length*.5));return{key:r.key,date:r.date,venue:r.venue,no:r.no,post:r.post,dist:r.dist,turn:r.turn,going:r.going,cls:r.cls,
+const out=up.map(r=>{const {L,X}=M.features(f,fig,hist,r,P),Xs=X.map(v=>coef.cols.map(c=>v[c])),p=M.score(Xs,coef.b),Q=X.map((v,i)=>({s:Xs[i].reduce((s,x,k)=>s+x*coef.b[k],0),e:.5+v[6],g:X.length>1?i/(X.length-1):0})),P0=S.prep(Q,stage),R0=K.rng(9),w=X.map(()=>.5),T=new Map();for(let i=0;i<20000;i++){const f=S.run(P0,stage,R0).f;let a=-1,b=-1,c=-1;for(let j=0;j<f.length;j++){if(a<0||f[j]>f[a]){c=b;b=a;a=j}else if(b<0||f[j]>f[b]){c=b;b=j}else if(c<0||f[j]>f[c])c=j}w[a]++;const k=a*10000+(b+1)*100+c+1;T.set(k,(T.get(k)||0)+1)}
+  const tk=K.tickets({T,m:20000},L.map(x=>x.run.num)),g=(a,n)=>a.slice(0,n).map(x=>[String(x[0]).replace(/→/g,'-'),rd(x[1])]),pick={u:g(tk.馬単,1),t:g(tk.三連複,1),x:g(tk.三連単,3)};const ps=w.map(x=>x/(20000+X.length*.5));return{key:r.key,date:r.date,venue:r.venue,no:r.no,post:r.post,dist:r.dist,turn:r.turn,going:r.going,cls:r.cls,pick,
   runners:r.runners.map(h=>{const i=L.findIndex(x=>x.run===h),x=L[i];return{num:h.num,gate:h.gate,horse:h.horse,jockey:h.jockey,weight:h.weight,odds:h.odds,out:h.out,...(x?{a:ix(x.ab),as:rd(10*Math.sqrt(x.abVar)/sd,1),seen:x.seen,mu:rd(x.mu,3),sd:rd(x.sd,3),p:rd(p[i]),ps:rd(ps[i]),s:rd(Q[i].s),e:rd(Q[i].e,3),why:why(Xs[i]),last:lastRace(h,r)}:{})}})}});
 // 予想の記録：発走前に出したものだけを残し、結果が出たら答えを書き足す
 const L=new Map(log.map(x=>[x.k,x]));
-for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y)=>y.p-x.p);const t=r.post&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'0000';if(now.toISOString().slice(11,16).replace(':','')<t&&a.length>1)L.set(r.key,{k:r.key,t:stamp,n:a.map(h=>h.num),p:a.map(h=>h.p),s:[...a].sort((x,y)=>y.ps-x.ps).map(h=>[h.num,h.ps])})}
+for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y)=>y.p-x.p);const t=r.post&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'0000';if(now.toISOString().slice(11,16).replace(':','')<t&&a.length>1)L.set(r.key,{k:r.key,t:stamp,n:a.map(h=>h.num),p:a.map(h=>h.p),s:[...a].sort((x,y)=>y.ps-x.ps).map(h=>[h.num,h.ps]),b:Object.fromEntries(Object.entries(r.pick).map(([t,v])=>[t,v.map(y=>y[0])]))})}
 for(const x of L.values())if(!x.w&&pay[x.k])x.w=pay[x.k];
+// 推奨買い目の答え合わせ（取消・除外の馬を含む目は返還として100円に数える）
+const dn=new Map(done.map(r=>[r.key,new Set(r.runners.filter(h=>h.out).map(h=>h.num))]));
+for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.split('-').some(n=>o.has(+n))?100:combo[x.k][t]?.[k]||0),0)]]))}
 const nl=[...L.values()].sort((a,b)=>a.k<b.k?-1:1),lastDay=done.at(-1).date;
 fs.writeFileSync('../site/log.json','['+nl.map(x=>JSON.stringify(x)).join(',\n')+']');
 fs.writeFileSync('../site/data.json',JSON.stringify({updated:stamp,today,last:lastDay,used:done.length,ab:coef.ab,stage,trend,trained:coef.trained,races:out,horses}));
