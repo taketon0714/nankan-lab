@@ -41,6 +41,8 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add site/log.json
           git diff --cached --quiet || { git commit -m "予想の記録を更新"; git pull --rebase; git push; }
+      - name: 古いプログラムが使われないよう、版の印をつける
+        run: sed -i -E "s/src=\"(engine|race|app)\.js\"/src=\"\1.js?v=${GITHUB_SHA::8}\"/g" site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
