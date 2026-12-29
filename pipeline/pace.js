@@ -1,0 +1,3 @@
+// ペース指数：前半の速さと上がり3Fの差を、同じコースの過去と比べた値。+なら速い（前に厳しい）、−なら遅い（前が楽）
+function paceTable(races){const m=new Map(),cum=new Map();for(const r of races){if(!r.done||!r.r3||r.dist<1000)continue;const t=Math.min(...r.runners.filter(h=>h.finish&&h.time).map(h=>h.time));if(!isFinite(t)||r.r3<30||r.r3>50)continue;const b=r.r3/3-(t-r.r3)/((r.dist-600)/200),k=r.venue+'|'+r.dist+'|'+r.turn;if(!cum.has(k))cum.set(k,[]);const a=cum.get(k);if(a.length>=15){const l=a.slice(-150),u=l.reduce((x,y)=>x+y,0)/l.length,s=Math.sqrt(l.reduce((x,y)=>x+(y-u)**2,0)/l.length)||1;m.set(r.key,Math.max(-3,Math.min(3,(b-u)/s)))}a.push(b)}return m}
+module.exports={paceTable};

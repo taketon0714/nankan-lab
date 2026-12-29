@@ -33,12 +33,13 @@ for f in sorted(glob.glob(src+'/odds_*.zip'))+sorted(glob.glob(src+'/daily*odds*
 last=max(k[1] for k,h in H.items() if h['着順'])
 done={k[:3] for k,h in H.items() if h['着順']}
 w=csv.writer(open(out,'w',encoding='utf-8',newline=''),lineterminator='\n')
-w.writerow('日付,競馬場,レース番号,発走,距離,回り,馬場状態,クラス,枠番,馬番,馬名,馬ID,騎手,斤量,着順,走破タイム,単勝オッズ,人気,通過率,馬体重,増減,上がり,調教師,性,齢,賞金'.split(','))
+w.writerow('日付,競馬場,レース番号,発走,距離,回り,馬場状態,クラス,枠番,馬番,馬名,馬ID,騎手,斤量,着順,走破タイム,単勝オッズ,人気,通過率,馬体重,増減,上がり,調教師,性,齢,賞金,四角率,レース上がり'.split(','))
 import re
-def early(r):
-    s=r.get('コーナー通過順1') or ''; o=[int(x) for x in re.findall(r'\d+',s)]; m=len(o)
+def early(r,last=False):
+    cs=[r.get(f'コーナー通過順{j}') or '' for j in range(1,9)]; cs=[c for c in cs if c]
+    s=(cs[-1] if last else cs[0]) if cs else ''; o=[int(x) for x in re.findall(r'\d+',s)]; m=len(o)
     return {u:round(i/(m-1),2) for i,u in enumerate(o)} if m>2 else {}
-E={k:early(r) for k,r in R.items()}
+E={k:early(r) for k,r in R.items()}; E4={k:early(r,True) for k,r in R.items()}
 n=0
 for k in sorted(H,key=lambda k:(k[1],k[0],k[2],k[3])):
     h,r=H[k],R[k[:3]]
@@ -46,7 +47,7 @@ for k in sorted(H,key=lambda k:(k[1],k[0],k[2],k[3])):
     t=h['タイム'].strip(); t='%.1f'%(int(t[:-3] or 0)*60+int(t[-3:])/10) if t.isdigit() else ''
     name=h['馬名'].strip().replace('　','')
     fin=h['着順'].strip() or {'出走取消':'取消','競走除外':'除外','競走中止':'中止'}.get(h['着差'].strip(),h['着差'].strip())
-    w.writerow([k[1],k[0],k[2],r['発走時刻'],r['距離'],r['回り'],r['馬場'],r['レース名'].strip(),h['枠番'],k[3],name,name+h['生年月日'][2:4],h['騎手名'].strip(),h['負担重量'],fin,t,O.get(k,''),h['人気'].strip(),E[k[:3]].get(k[3],''),h['馬体重'].strip(),h['馬体重増減'].strip().replace('+',''),h['上がり3F'].strip(),h['調教師'].strip()+'/'+h['調教師所属'].strip(),h['性'].strip(),h['齢'].strip(),r['1着賞金(円)'].strip()]); n+=1
+    w.writerow([k[1],k[0],k[2],r['発走時刻'],r['距離'],r['回り'],r['馬場'],r['レース名'].strip(),h['枠番'],k[3],name,name+h['生年月日'][2:4],h['騎手名'].strip(),h['負担重量'],fin,t,O.get(k,''),h['人気'].strip(),E[k[:3]].get(k[3],''),h['馬体重'].strip(),h['馬体重増減'].strip().replace('+',''),h['上がり3F'].strip(),h['調教師'].strip()+'/'+h['調教師所属'].strip(),h['性'].strip(),h['齢'].strip(),r['1着賞金(円)'].strip(),E4[k[:3]].get(k[3],''),r['上がり3F'].strip()]); n+=1
 print(n,'rows',len({k[:3] for k in H}),'races last result',last,'odds',len(O))
 
 # 単勝の払戻（予想の答え合わせ用）

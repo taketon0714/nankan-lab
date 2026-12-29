@@ -1,5 +1,5 @@
 // 毎朝の予想：all.csv + coef.json + payback.json + (前回の log.json) → data.json, log.json, summary.txt
-const fs=require('fs'),M=require('./model.js'),K=M.K,S=require('../site/race.js');const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch{if(d===undefined)throw Error('読めない: '+f);return d}};
+const fs=require('fs'),M=require('./model.js'),K=M.K,S=require('../site/race.js'),{paceTable}=require('./pace.js');const read=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'))}catch{if(d===undefined)throw Error('読めない: '+f);return d}};
 const coef=read('coef.json'),stage=read('stage.json'),pay=read('payback.json'),log=read('../site/log.json');
 const now=new Date(Date.now()+9*36e5),today=now.toISOString().slice(0,10),stamp=now.toISOString().slice(0,16).replace('T',' ');
 const c=K.parseCSV(fs.readFileSync('all.csv','utf8')),{races}=K.buildRaces(c,K.guessMap(c.header));
@@ -10,15 +10,32 @@ const runs=new Map();for(const r of done)for(const h of r.runners)if(h.finish){i
 const act=[...runs].filter(([id,x])=>x.v.size&&day-K.dayOf(x.r.at(-1)[0])<=150&&f.H.has(id));
 const A=act.map(([id])=>f.e.h[f.H.get(id)]),m=A.reduce((a,b)=>a+b,0)/A.length,sd=Math.sqrt(A.reduce((a,b)=>a+(b-m)**2,0)/A.length),ix=v=>+(50+10*(v-m)/sd).toFixed(1),rd=(v,d=4)=>+v.toFixed(d);
 const horses=act.map(([id,x])=>{const i=f.H.get(id);return{n:x.name,b:id.slice(-2),a:ix(f.e.h[i]),s:rd(10*Math.sqrt(f.pv.h[i])/sd,1),c:x.r.length,v:Object.fromEntries([...x.v].map(v=>[v,rd(10*f.e.v[f.HV.get(id+'|'+v)]/sd,1)])),r:x.r.slice(-5)}}).sort((a,b)=>b.a-a.a);
-const out=up.map(r=>{const {L,X}=M.features(f,fig,hist,r,P),Xs=X.map(v=>coef.cols.map(c=>v[c])),p=M.score(Xs,coef.b),Q=X.map((v,i)=>({s:Xs[i].reduce((s,x,k)=>s+x*coef.b[k],0),e:.5+v[6],g:X.length>1?i/(X.length-1):0})),P0=S.prep(Q),R0=K.rng(9),w=X.map(()=>.5);for(let i=0;i<10000;i++){const f=S.run(P0,stage,null,R0).f;w[f.indexOf(Math.max(...f))]++}const ps=w.map(x=>x/(10000+X.length*.5));return{key:r.key,date:r.date,venue:r.venue,no:r.no,post:r.post,dist:r.dist,turn:r.turn,going:r.going,cls:r.cls,
-  runners:r.runners.map(h=>{const i=L.findIndex(x=>x.run===h),x=L[i];return{num:h.num,gate:h.gate,horse:h.horse,jockey:h.jockey,weight:h.weight,odds:h.odds,out:h.out,...(x?{a:ix(x.ab),as:rd(10*Math.sqrt(x.abVar)/sd,1),seen:x.seen,mu:rd(x.mu,3),sd:rd(x.sd,3),p:rd(p[i]),ps:rd(ps[i]),s:rd(Q[i].s),e:rd(Q[i].e,3)}:{})}})}});
+// ---- 読み：前走の流れ、評価の理由、馬場の傾向 ----
+const Z=paceTable(races),past=new Map();for(const r of done)for(const h of r.runners)if(h.finish||h.pop){if(!past.has(h.id))past.set(h.id,[]);past.get(h.id).push([r,h])}
+function lastRace(h,r){const a=(past.get(h.id)||[]).filter(x=>x[0].date<r.date),l=a.at(-1);if(!l)return null;const [q,x]=l,n=q.runners.filter(y=>y.finish).length,z=Z.get(q.key),gap=x.finish&&x.time?Math.max(0,x.time-Math.min(...q.runners.filter(y=>y.finish&&y.time).map(y=>y.time))):null;
+  const base=`${+q.date.slice(5,7)}/${+q.date.slice(8)} ${q.venue}${q.dist}m`,o={d:base,f:x.finish,n,p:x.pop,j:0,t:''};if(!x.finish){o.t='走り切れなかった';return o}
+  const fr=x.pos!=null&&x.pos<=.3,bk=x.pos!=null&&x.pos>=.6,top=x.finish<=3,up=x.pos!=null&&x.pos4!=null?x.pos-x.pos4:0;
+  o.z=z===undefined?null:z>.6?'速い流れ':z<-.6?'遅い流れ':'平均的な流れ';
+  if(z>.6&&fr){o.t=top?'速い流れを前で粘った。着順以上に強い内容':'速い流れを前で受けて苦しくなった。展開は不利';o.j=1}
+  else if(z<-.6&&bk){o.t=top?'遅い流れを後ろから届いた。着順以上に強い内容':'前が止まらない遅い流れで後ろから。展開は不利';o.j=1}
+  else if(z<-.6&&fr){o.t=top?'遅い流れを前で運べた。展開に恵まれた':'遅い流れを前で運んでも伸びなかった。物足りない';o.j=-1}
+  else if(z>.6&&bk){o.t=top?'前が苦しくなる流れを後ろから差した。展開に恵まれた':'前が苦しくなる流れでも届かなかった。物足りない';o.j=-1}
+  else o.t=(fr?'前から':bk?'後ろから':'中団から')+(up>=.25?'道中で上がっていき':up<=-.25?'道中で下がって':'')+(x.finish===1?'勝ち切った':gap!=null?`、勝ち馬と${gap.toFixed(1)}秒差`:'の競馬');
+  return o}
+const GR={'能力(タイム)':['能力','近3走の最高','前走の指数','不確かさ'],騎手:['騎手'],競馬場との相性:['競馬場相性'],斤量:['斤量'],先行力:['先行力'],'近走の人気':['過去の人気'],調教師の近況:['調教師の近況'],クラスの変化:['賞金の変化'],'年齢・性別':['年齢','牝馬'],'間隔・前走着順':['前走着順','休み明け','間隔'],実績が少ない:['出走歴なし']};
+const why=v=>Object.entries(GR).map(([k,a])=>[k,rd(a.reduce((s,x)=>{const i=coef.names.indexOf(x);return i<0?s:s+coef.b[i]*v[i]},0),2)]).filter(x=>Math.abs(x[1])>=.12).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6);
+const share=(L,sel)=>{let a=0,b=0;for(const r of L){const f=r.runners.filter(h=>h.finish);if(f.length<6)continue;f.forEach((h,i)=>{if(sel(h,i,f.length)){b++;if(h.finish<=3)a++}})}return b?rd(a/b,3):null};
+const F1=h=>h.pos4!=null&&h.pos4<=.3,B1=h=>h.pos4!=null&&h.pos4>=.6,I1=(h,i,n)=>i/(n-1)<=.34,O1=(h,i,n)=>i/(n-1)>=.66;
+const trend=Object.fromEntries([...new Set(up.map(r=>r.venue))].map(v=>{const V=done.filter(r=>r.venue===v&&r.date<today),d=[...new Set(V.map(r=>r.date))].slice(-5),L=V.filter(r=>d.includes(r.date)),s=[F1,B1,I1,O1];return[v,{days:d,races:L.length,now:s.map(f=>share(L,f)),base:s.map(f=>share(V,f))}]}));
+const out=up.map(r=>{const {L,X}=M.features(f,fig,hist,r,P),Xs=X.map(v=>coef.cols.map(c=>v[c])),p=M.score(Xs,coef.b),Q=X.map((v,i)=>({s:Xs[i].reduce((s,x,k)=>s+x*coef.b[k],0),e:.5+v[6],g:X.length>1?i/(X.length-1):0})),P0=S.prep(Q,stage),R0=K.rng(9),w=X.map(()=>.5);for(let i=0;i<10000;i++){const f=S.run(P0,stage,R0).f;w[f.indexOf(Math.max(...f))]++}const ps=w.map(x=>x/(10000+X.length*.5));return{key:r.key,date:r.date,venue:r.venue,no:r.no,post:r.post,dist:r.dist,turn:r.turn,going:r.going,cls:r.cls,
+  runners:r.runners.map(h=>{const i=L.findIndex(x=>x.run===h),x=L[i];return{num:h.num,gate:h.gate,horse:h.horse,jockey:h.jockey,weight:h.weight,odds:h.odds,out:h.out,...(x?{a:ix(x.ab),as:rd(10*Math.sqrt(x.abVar)/sd,1),seen:x.seen,mu:rd(x.mu,3),sd:rd(x.sd,3),p:rd(p[i]),ps:rd(ps[i]),s:rd(Q[i].s),e:rd(Q[i].e,3),why:why(Xs[i]),last:lastRace(h,r)}:{})}})}});
 // 予想の記録：発走前に出したものだけを残し、結果が出たら答えを書き足す
 const L=new Map(log.map(x=>[x.k,x]));
 for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y)=>y.p-x.p);const t=r.post&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'0000';if(now.toISOString().slice(11,16).replace(':','')<t&&a.length>1)L.set(r.key,{k:r.key,t:stamp,n:a.map(h=>h.num),p:a.map(h=>h.p),s:[...a].sort((x,y)=>y.ps-x.ps).map(h=>[h.num,h.ps])})}
 for(const x of L.values())if(!x.w&&pay[x.k])x.w=pay[x.k];
 const nl=[...L.values()].sort((a,b)=>a.k<b.k?-1:1),lastDay=done.at(-1).date;
 fs.writeFileSync('../site/log.json','['+nl.map(x=>JSON.stringify(x)).join(',\n')+']');
-fs.writeFileSync('../site/data.json',JSON.stringify({updated:stamp,today,last:lastDay,used:done.length,ab:coef.ab,stage,trained:coef.trained,races:out,horses}));
+fs.writeFileSync('../site/data.json',JSON.stringify({updated:stamp,today,last:lastDay,used:done.length,ab:coef.ab,stage,trend,trained:coef.trained,races:out,horses}));
 const mark=['◎','○','▲'],T=out.filter(r=>r.date===today),top=x=>x.s?x.s[0][0]:x.n[0],ans=nl.filter(x=>x.w),hit=ans.filter(x=>x.w[top(x)]);
 fs.writeFileSync('summary.txt',[`today=${today} updated=${stamp} last_result=${lastDay} nankan_races_today=${T.length} horses=${horses.length}`,...T.map(r=>{const a=r.runners.filter(h=>h.p).sort((x,y)=>y.ps-x.ps).slice(0,3);return`${r.venue}${r.no}R ${r.post.replace(/(\d\d)$/,':$1')} ${r.dist}m `+a.map((h,i)=>`${mark[i]}${h.num} ${h.horse} ${(h.ps*100).toFixed(0)}%`).join(' ')}),`record: races=${ans.length} top1_hits=${hit.length} return=${ans.length?(hit.reduce((s,x)=>s+x.w[top(x)],0)/ans.length).toFixed(1)+'%':'-'}`].join('\n'));
 const bad=out.filter(r=>r.runners.filter(h=>h.p).length<2||Math.abs(r.runners.reduce((s,h)=>s+(h.p||0),0)-1)>.02);if(bad.length||horses.length<500)throw Error('点検で異常: '+bad.length+' races, horses '+horses.length);

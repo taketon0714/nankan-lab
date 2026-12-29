@@ -39,7 +39,7 @@
     ['pop', '人気', 0, ['人気', '単勝人気', 'tansho_ninkijun']],
     ['pos', '通過率', 0, ['通過率']],
     ['bw', '馬体重', 0, ['馬体重']], ['dbw', '増減', 0, ['増減', '馬体重増減']], ['last3', '上がり', 0, ['上がり', '上がり3f']],
-    ['trainer', '調教師', 0, ['調教師']], ['sex', '性', 0, ['性', '性別']], ['age', '齢', 0, ['齢', '年齢']], ['prize', '賞金', 0, ['賞金']],
+    ['trainer', '調教師', 0, ['調教師']], ['sex', '性', 0, ['性', '性別']], ['age', '齢', 0, ['齢', '年齢']], ['prize', '賞金', 0, ['賞金']], ['pos4', '四角率', 0, ['四角率']], ['r3', 'レース上がり', 0, ['レース上がり']],
     ['cls', 'クラス', 0, ['クラス', '条件', 'race_class']]
   ];
 
@@ -105,13 +105,13 @@
       if (!date || !no || !num || !dist || !horse) { bad++; continue; }
       const v = get(r, 'venue'), venue = VENUE[+v] || v.replace(/競馬場$/, '');
       const key = `${date}|${venue}|${no}`;
-      if (!by.has(key)) by.set(key, { key, date, day: dayOf(date), venue, no, dist, turn: get(r, 'turn'), going: get(r, 'going'), cls: get(r, 'cls'), post: get(r, 'post'), prize: +get(r, 'prize') || null, runners: [] });
+      if (!by.has(key)) by.set(key, { key, date, day: dayOf(date), venue, no, dist, turn: get(r, 'turn'), going: get(r, 'going'), cls: get(r, 'cls'), post: get(r, 'post'), prize: +get(r, 'prize') || null, r3: +get(r, 'r3') || null, runners: [] });
       const f = get(r, 'finish').normalize('NFKC'), fin = /^\d+/.test(f) ? parseInt(f, 10) : 0;
       let w = parseFloat(get(r, 'weight').replace(/^[^\d]+/, '')); if (w > 100) w /= 10;
       const out = /取消|除外/.test(f);
       by.get(key).runners.push({
         num, gate: parseInt(get(r, 'gate'), 10) || 0, horse, id: get(r, 'id') || horse, jockey: get(r, 'jockey'),
-        weight: w || null, finish: fin || null, time: fin ? parseTime(get(r, 'time')) : null, odds: parseOdds(get(r, 'odds')), pop: parseInt(get(r, 'pop'), 10) || null, bw: +get(r, 'bw') || null, dbw: get(r, 'bw') && get(r, 'dbw') !== '' ? +get(r, 'dbw') : null, last3: +get(r, 'last3') || null, trainer: get(r, 'trainer'), sex: get(r, 'sex'), age: +get(r, 'age') || null, pos: get(r, 'pos') === '' ? null : +get(r, 'pos'), out
+        weight: w || null, finish: fin || null, time: fin ? parseTime(get(r, 'time')) : null, odds: parseOdds(get(r, 'odds')), pop: parseInt(get(r, 'pop'), 10) || null, pos4: get(r, 'pos4') === '' ? null : +get(r, 'pos4'), bw: +get(r, 'bw') || null, dbw: get(r, 'bw') && get(r, 'dbw') !== '' ? +get(r, 'dbw') : null, last3: +get(r, 'last3') || null, trainer: get(r, 'trainer'), sex: get(r, 'sex'), age: +get(r, 'age') || null, pos: get(r, 'pos') === '' ? null : +get(r, 'pos'), out
       });
     }
     return { races: finishRaces([...by.values()]), bad };

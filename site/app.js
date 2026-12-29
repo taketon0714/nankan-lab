@@ -7,7 +7,7 @@
   const GATE = [, ['#fff', '#111'], ['#111', '#fff'], ['#d3122b', '#fff'], ['#1455b8', '#fff'], ['#f3cf1d', '#111'], ['#1c7f3c', '#fff'], ['#ee7d1a', '#111'], ['#f49ab9', '#111']];
   const cap = h => `<span class="f" style="background:${GATE[h.gate]?.[0] || '#fff'};color:${GATE[h.gate]?.[1] || '#111'}">${+h.num}</span>`;
   const KIND = ['馬連', 'ワイド', '馬単', '三連複', '三連単', '複勝'], still = matchMedia('(prefers-reduced-motion:reduce)');
-  const st = { view: 'race', key: null, kind: '馬連', how: 'sim', odds: {}, out: {}, tk: {}, open: null, show: 40 };
+  const st = { view: 'race', key: null, kind: '馬連', how: 'sim', odds: {}, out: {}, tk: {}, pace: '', front: 0, inn: 0, see: {}, open: null, show: 40 };
   let D = null, log = [], test = null, cur = null, anim = 0;
 
   /* ---------- 予想 ---------- */
@@ -24,7 +24,7 @@
     const L = r.runners.filter(h => h.p && !(h.num in out ? out[h.num] : h.out));
     if (L.length < 2) { cur = null; $('list').innerHTML = '<p>2頭以上いないと計算できません。除外を外してください。</p>'; $('tick').innerHTML = ''; return; }
     const odds = L.map(h => h.num in od ? od[h.num] : h.odds), full = odds.every(o => o >= 1), nums = L.map(h => h.num);
-    const P = S.prep(L.map((h, i) => ({ s: h.s, e: h.e, g: L.length > 1 ? i / (L.length - 1) : 0 }))), dev = develop(P, L.length);
+    const P = S.prep(L.map((h, i) => ({ s: h.s, e: h.e, g: L.length > 1 ? i / (L.length - 1) : 0 })), D.stage), dev = develop(P, L.length);
     let sim = dev, sd = null, mu = null;
     if (st.how !== 'sim') {
       const T = L.reduce((s, h) => s + h.p, 0); let p = L.map(h => h.p / T);
@@ -32,25 +32,35 @@
       sd = L.map(h => h.sd); mu = K.calibrate(L.map(h => h.mu), sd, p); sim = K.simulate(mu, sd); sim.win = p;
     }
     cur = { r, L, odds, full, P, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums) };
-    drawFlow(); drawList(); drawTickets(); stage();
+    drawFlow(); drawTrend(); drawList(); drawTickets(); stage();
   }
   // 展開シミュレーションを1万回
+  const opt = () => ({ z: st.pace === '' ? undefined : +st.pace, front: +st.front, inn: +st.inn });
   function develop(P, n, m = 10000) {
-    const U = K.rng(9), win = Array(n).fill(0), top3 = Array(n).fill(0), lead = Array(n).fill(0), four = Array(n).fill(0), T = new Map();
+    const U = K.rng(9), win = Array(n).fill(0), top3 = Array(n).fill(0), lead = Array(n).fill(0), four = Array(n).fill(0), T = new Map(), O = opt(); let fast = 0, slow = 0;
     for (let q = 0; q < m; q++) {
-      const { r1, r4, f } = S.run(P, D.stage, null, U); let a = -1, b = -1, c = -1;
+      const { r1, r4, f, z } = S.run(P, D.stage, U, O); if (z > 0.6) fast++; else if (z < -0.6) slow++; let a = -1, b = -1, c = -1;
       for (let i = 0; i < n; i++) { if (a < 0 || f[i] > f[a]) { c = b; b = a; a = i; } else if (b < 0 || f[i] > f[b]) { c = b; b = i; } else if (c < 0 || f[i] > f[c]) c = i; four[i] += r4[i]; }
       win[a]++; for (const i of [a, b, c]) if (i >= 0) top3[i]++; lead[r1.indexOf(0)]++;
       const k = a * 10000 + (b + 1) * 100 + c + 1; T.set(k, (T.get(k) || 0) + 1);
     }
-    return { m, T, win: win.map(x => x / m), top3: top3.map(x => x / m), lead: lead.map(x => x / m), four: four.map(x => x / m) };
+    return { m, T, fast: fast / m, slow: slow / m, win: win.map(x => x / m), top3: top3.map(x => x / m), lead: lead.map(x => x / m), four: four.map(x => x / m) };
   }
   function drawFlow() {
-    const { L, dev, P } = cur, by = v => L.map((h, i) => i).sort((a, b) => v(a) - v(b)), n = Math.round(P.press * L.length), lead = by(i => -dev.lead[i]), four = by(i => dev.four[i]), win = by(i => -dev.win[i]), one = [...dev.T].sort((a, b) => b[1] - a[1])[0];
-    const pace = P.press >= 0.36 ? ['速くなりやすい', '後ろの馬にも出番'] : P.press <= 0.12 ? ['落ち着きやすい', '前の馬が残りやすい'] : ['ふつう', ''], k = one[0], tri = [Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100 - 1].filter(i => i >= 0);
+    const { L, dev, P } = cur, by = v => L.map((h, i) => i).sort((a, b) => v(a) - v(b)), lead = by(i => -dev.lead[i]), four = by(i => dev.four[i]), win = by(i => -dev.win[i]), one = [...dev.T].sort((a, b) => b[1] - a[1])[0];
+    const pc = [['速い', dev.fast], ['ふつう', 1 - dev.fast - dev.slow], ['遅い', dev.slow]], e = L.map(h => h.e), nige = e.filter(x => x < 0.15).length, senko = e.filter(x => x < 0.3).length;
+    const pace = [st.pace !== '' ? { '1.3': '速い（指定）', '0': 'ふつう（指定）', '-1.3': '遅い（指定）' }[st.pace] : dev.fast - dev.slow > 0.12 ? '速め' : dev.slow - dev.fast > 0.12 ? '遅め' : '平均くらい', st.pace !== '' ? '' : pc.map(x => x[0] + ' ' + pct(x[1], 0)).join('・')], k = one[0], tri = [Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100 - 1].filter(i => i >= 0);
     const row = a => a.map(i => cap(L[i])).join('');
-    $('flow').innerHTML = `<div><small>最初に前へ行きそう</small><p>${row(lead.slice(0, 3))}</p><small>先頭になった割合 ${lead.slice(0, 3).map(i => pct(dev.lead[i], 0)).join('・')}</small></div><div><small>4コーナーで前にいる</small><p>${row(four.slice(0, 4))}</p><small>平均の位置が前の順</small></div><div><small>1着が多い</small><p>${row(win.slice(0, 3))}</p><small>${win.slice(0, 3).map(i => pct(dev.win[i], 0)).join('・')}</small></div><div><small>ペース</small><p class="big">${pace[0]}</p><small>前に行く馬が${n}頭${pace[1] ? '。' + pace[1] : ''}</small></div><div><small>一番多かった決着</small><p>${row(tri)}</p><small>1万回のうち${one[1].toLocaleString()}回</small></div>`;
+    $('flow').innerHTML = `<div><small>最初に前へ行きそう</small><p>${row(lead.slice(0, 3))}</p><small>先頭になった割合 ${lead.slice(0, 3).map(i => pct(dev.lead[i], 0)).join('・')}</small></div><div><small>4コーナーで前にいる</small><p>${row(four.slice(0, 4))}</p><small>平均の位置が前の順</small></div><div><small>1着が多い</small><p>${row(win.slice(0, 3))}</p><small>${win.slice(0, 3).map(i => pct(dev.win[i], 0)).join('・')}</small></div><div><small>ペース</small><p class="big">${pace[0]}</p><small>いつも先頭争いをする馬${nige}頭、前めの馬${senko}頭${pace[1] ? '<br>' + pace[1] : ''}</small></div><div><small>一番多かった決着</small><p>${row(tri)}</p><small>1万回のうち${one[1].toLocaleString()}回</small></div>`;
   }
+  function drawTrend() {
+    const t = D.trend?.[cur.r.venue]; if (!t || !t.races) { $('trend').innerHTML = ''; return; }
+    const nm = ['4コーナーで前', '4コーナーで後ろ', '内の馬番', '外の馬番'], dif = t.now.map((v, i) => v - t.base[i]), say = (a, b, x, y) => dif[a] - dif[b] > 0.06 ? x : dif[a] - dif[b] < -0.06 ? y : '';
+    const w = [say(0, 1, 'いつもより前が残っている', 'いつもより後ろが届いている'), say(2, 3, '内の馬番が走っている', '外の馬番が走っている')].filter(Boolean).join('・') || 'いつもと大きな差はない';
+    $('trend').innerHTML = `<p><b>${esc(cur.r.venue)}の最近の馬場：${w}</b></p><div class="tr">${nm.map((n, i) => `<span>${n} <b>${pct(t.now[i], 0)}</b><small>（ふだん${pct(t.base[i], 0)}）</small></span>`).join('')}</div><small>${jd(t.days[0])}〜${jd(t.days[t.days.length - 1])}の${+t.days.length}開催日・${+t.races}レースの3着以内率。馬場の傾向は次の日まで続かないことが多いので、予想には自動で入れていません。</small>`;
+  }
+  const reasons = h => { const m = x => Math.exp(x); return `<div class="why">${(h.why || []).map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${esc(k)} <b>×${m(v).toFixed(1)}</b></span>`).join('') || '<small>目立った強みも弱みもありません</small>'}</div>`; };
+  const lastRun = h => h.last ? `<b>前走</b> ${esc(h.last.d)} ${h.last.f ? `${+h.last.f}着/${+h.last.n}頭` : ''}${h.last.p ? `（${+h.last.p}番人気）` : ''}${h.last.z ? '・' + esc(h.last.z) : ''}　<span class="${h.last.j > 0 ? 'good' : h.last.j < 0 ? 'bad' : ''}">${esc(h.last.t)}</span>` : '<b>前走</b> 地方競馬での成績なし';
   function drawList() {
     const { r, L, odds, p, top3, dev } = cur, live = new Map(L.map((h, i) => [h.num, i])), mx = Math.max(...p), foc = document.activeElement?.id;
     const ord = [...r.runners].sort((a, b) => (p[live.get(b.num)] ?? -1) - (p[live.get(a.num)] ?? -1));
@@ -60,7 +70,7 @@
       <div class="ab">${h.p ? (h.seen ? `<small class="mo">能力 </small>${h.a.toFixed(0)} <small>±${h.as.toFixed(0)}</small>` : '<small>成績データなし</small>') : ''}</div>
       <div class="p">${on ? `<i style="width:${p[i] / mx * 64}%"></i><strong>${pct(p[i])}</strong>` : '除外'}</div><div class="t3">${on ? `<small class="mo">3着以内 </small>${pct(top3[i], 0)}` : ''}</div><div class="ld">${on ? `<small class="mo">先頭 </small>${pct(dev.lead[i], 0)}` : ''}</div>
       <div class="od"><input type="number" id="o${h.num}" data-n="${h.num}" min="1" step="0.1" inputmode="decimal" value="${o ?? ''}" aria-label="${h.num}番の単勝オッズ"></div>
-      <div class="ev">${on && o ? (p[i] * o).toFixed(2) : '–'}</div><div class="out"><input type="checkbox" id="x${h.num}" data-x="${h.num}" ${on ? '' : 'checked'} aria-label="${h.num}番を除外"></div></div>`;
+      <div class="ev">${on && o ? (p[i] * o).toFixed(2) : '–'}</div><div class="out"><input type="checkbox" id="x${h.num}" data-x="${h.num}" ${on ? '' : 'checked'} aria-label="${h.num}番を除外"></div>${on ? `<details class="read" data-d="${h.num}" ${(st.see[r.key + h.num] ?? ord.indexOf(h) < 3) ? 'open' : ''}><summary>${lastRun(h)}</summary>${reasons(h)}</details>` : ''}</div>`;
     }).join('') + (st.how === 'mix' && !cur.full ? '<p class="m" style="padding-top:8px">全頭のオッズがまだないので、AIの計算だけの勝率です。全頭ぶん入れると混ざります。</p>' : '');
     if (foc && /^[ox]\d+$/.test(foc)) $(foc)?.focus();
   }
@@ -98,7 +108,7 @@
     $('res').innerHTML = '<span class="m">ボタンを押すと、1万回のうちの1回を再現します。毎回結果が変わります（馬どうしの差は見やすく広げています）。</span>';
   }
   function oneRace(seed) { // 展開シミュレーションの1回分
-    const { r, L, P } = cur, x = S.run(P, D.stage, null, K.rng(seed)), best = Math.max(...x.f), gap = x.f.map(v => (best - v) * r.dist / 1600);
+    const { r, L, P } = cur, x = S.run(P, D.stage, K.rng(seed), opt()), best = Math.max(...x.f), gap = x.f.map(v => (best - v) * r.dist / 1600);
     return { gap, order: gap.map((_, i) => i).sort((a, b) => gap[a] - gap[b]), r1: x.r1, r4: x.r4, lane: L.map((_, i) => i) };
   }
   function place(o, t) { // t: 先頭の進み具合。後ろとの差は 1コーナー→4コーナー→ゴールの順につなぐ
@@ -163,6 +173,8 @@
     $('day').onchange = e => pickRace(next(D.races.filter(r => group(r) === e.target.value)));
     $('cards').onclick = e => { const b = e.target.closest('[data-r]'); if (b) pickRace(D.races.find(r => r.key === b.dataset.r)); };
     $('run').onclick = runOne;
+    for (const k of ['pace', 'front', 'inn']) $(k).onchange = e => { st[k] = e.target.value; st.how = $('how').value = 'sim'; cancelAnimationFrame(anim); $('run').disabled = false; calc(); };
+    $('list').addEventListener('toggle', e => { const d = e.target.dataset?.d; if (d) st.see[st.key + d] = e.target.open; }, true);
     $('how').onchange = e => { st.how = e.target.value; calc(); };
     $('list').onchange = e => {
       const d = e.target.dataset; cancelAnimationFrame(anim); $('run').disabled = false;
@@ -176,7 +188,7 @@
     $('hl').onclick = e => { const b = e.target.closest('[data-h]'); if (b) { st.open = st.open === b.dataset.h ? null : b.dataset.h; drawHorses(); } };
   }
   const start = async d => {
-    Object.assign(st, d || {}); $('how').value = st.how; show();
+    Object.assign(st, d || {}); for (const k of ['how', 'pace', 'front', 'inn']) $(k).value = st[k]; show();
     const get = f => fetch(f, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(f); return r.json(); });
     try { [D, log, test] = await Promise.all([get('data.json'), get('log.json'), get('test.json')]); } catch { $('srcText').textContent = '予想を読み込めませんでした。ページを開き直してください。'; return; }
     $('srcText').textContent = `${D.updated.replace(/-/g, '/')} 更新・公式データの${jd(D.last)}までの結果を反映`;
@@ -186,6 +198,6 @@
     pickRace(D.races.find(r => r.key === st.key) || next(D.races));
   };
   const hot = window.claude?.hot;
-  hot?.snapshot?.(() => ({ view: st.view, key: st.key, kind: st.kind, how: st.how, odds: st.odds, out: st.out, tk: st.tk }));
+  hot?.snapshot?.(() => ({ view: st.view, key: st.key, kind: st.kind, how: st.how, odds: st.odds, out: st.out, tk: st.tk, pace: st.pace, front: st.front, inn: st.inn }));
   if (hot?.ready) hot.ready(start); else start(hot?.data);
 }
