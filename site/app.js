@@ -7,13 +7,53 @@
   const GATE = [, ['#fff', '#111'], ['#111', '#fff'], ['#d3122b', '#fff'], ['#1455b8', '#fff'], ['#f3cf1d', '#111'], ['#1c7f3c', '#fff'], ['#ee7d1a', '#111'], ['#f49ab9', '#111']];
   const cap = h => `<span class="f" style="background:${GATE[h.gate]?.[0] || '#fff'};color:${GATE[h.gate]?.[1] || '#111'}">${+h.num}</span>`;
   const KIND = ['馬連', 'ワイド', '馬単', '三連複', '三連単', '複勝'], still = matchMedia('(prefers-reduced-motion:reduce)');
-  const st = { view: 'race', key: null, kind: '馬連', how: 'sim', sort: 'no', odds: {}, out: {}, tk: {}, pace: '', front: 0, inn: 0, see: {}, open: null, show: 40 };
+  const st = { view: 'race', key: null, kind: '馬連', how: 'sim', sort: 'no', tsort: 'p', more: false, odds: {}, out: {}, tk: {}, pace: '', front: 0, inn: 0, see: {}, open: null, show: 40 };
   let D = null, log = [], test = null, cur = null, anim = 0;
 
   /* ---------- 自信の星（過去の的中率で区切りを決めたもの） ---------- */
   const starOf = r => { const p = Math.max(0, ...r.runners.filter(h => h.p && !h.out).map(h => h.ps)); return [0.25, 0.35, 0.45, 0.6].filter(x => p >= x).length + 1; };
   const stars = n => `<span class="star" role="img" aria-label="自信 5段階の${n}">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
   const WORD = ['', '難解', 'やや難解', 'ふつう', '自信あり', 'かなり自信あり'];
+
+  /* ---------- リアルタイムのオッズ ---------- */
+  const REPO = 'taketon0714/nankan-lab'; let live = null;
+  // 期待値の補正：AIと市場(オッズ)の信頼度。2026年3〜7月（馬連は3〜12月）の結果から推定
+  const TRUST = { 馬連: [0.109, 0.971], 馬単: [0.127, 0.913], 三連複: [0.064, 1.02], 三連単: [0.047, 0.982] }, LK = { 馬連: 'q', ワイド: 'w', 馬単: 'u', 三連複: 't', 三連単: 'x', 複勝: 'p' };
+  async function loadLive() {
+    const get = (u, h) => fetch(u, { cache: 'no-store', headers: h || {} }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); });
+    let j; try { j = await get(`https://api.github.com/repos/${REPO}/contents/odds.json?ref=live`, { Accept: 'application/vnd.github.raw+json' }); }
+    catch { try { j = await get(`https://raw.githubusercontent.com/${REPO}/live/odds.json?${Date.now()}`); } catch { return drawStamp(true); } }
+    if (!j || typeof j.r !== 'object') return;
+    const fresh = !live || live.t !== j.t; live = j; if (!cur && !st.key) return;
+    if (fresh && !(document.activeElement?.matches('input[type=number]'))) calc(true); else drawStamp();
+  }
+  const liveOf = r => live?.r?.[r.key];
+  // 単勝オッズが出そろっているのに1頭だけ無い馬は、取消とみなす
+  const gone = (r, h) => { const s = liveOf(r)?.s; return !!s && Object.keys(s).length >= 4 && !(h.num in s); };
+  const isOut = (r, h) => { const o = st.out[r.key] || {}; return h.num in o ? o[h.num] : h.out || gone(r, h); };
+  const winOdds = (r, h) => { const o = st.odds[r.key] || {}; return h.num in o ? o[h.num] : liveOf(r)?.s?.[h.num] ?? h.odds; };
+  function drawStamp(err) {
+    const r = cur?.r, l = r && liveOf(r); $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　3分ごとに自動で読み直します` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : 'このレースのオッズはまだ発売前か、取得前です';
+    $('live').className = l ? 'on' : '';
+  }
+  // 組み合わせの確率：シミュレーションの出現回数（少ない目は勝率からの理論値で補う）
+  function combos(sim, nums) {
+    const n = nums.length, w = sim.win.map(x => (x * sim.m + 1) / (sim.m + n)), v = w.map(x => x ** 0.85), V = v.reduce((x, y) => x + y, 0), A = sim.m * 0.06, o = { 馬連: {}, 馬単: {}, 三連複: {}, 三連単: {} }, add = (t, k, p) => { o[t][k] = (o[t][k] || 0) + p; }, so = x => x.sort((i, j) => i - j).join('-');
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (b !== a) for (let c = 0; c < n; c++) if (c !== a && c !== b) {
+      const p = ((sim.T.get(a * 10000 + (b + 1) * 100 + c + 1) || 0) + A * w[a] * v[b] / (V - v[a]) * v[c] / (V - v[a] - v[b])) / (sim.m + A), x = nums[a], y = nums[b], z = nums[c];
+      add('馬連', so([x, y]), p); add('馬単', `${x}-${y}`, p); add('三連複', so([x, y, z]), p); add('三連単', `${x}-${y}-${z}`, p);
+    }
+    return o;
+  }
+  function fairEV(r, sim, nums) { // 補正後の期待値
+    const l = liveOf(r), out = {}; if (!l) return out; const P = combos(sim, nums);
+    for (const t in TRUST) {
+      const od = l[LK[t]]; if (!od) continue; const K = Object.keys(od).filter(k => P[t][k]); if (K.length < 3) continue;
+      const u = K.map(k => TRUST[t][0] * Math.log(P[t][k]) - TRUST[t][1] * Math.log(od[k])), m = Math.max(...u), e = u.map(x => Math.exp(x - m)), S = e.reduce((x, y) => x + y, 0);
+      out[t] = Object.fromEntries(K.map((k, i) => [k, { p: e[i] / S, o: od[k], ev: e[i] / S * od[k] }]));
+    }
+    return out;
+  }
 
   /* ---------- 予想 ---------- */
   const group = r => r.date + '|' + r.venue;
@@ -25,11 +65,11 @@
     $('cond').textContent = [r.cls, clock(r.post) && clock(r.post) + '発走', r.turn + '回り', r.going && '馬場 ' + r.going, r.runners.length + '頭'].filter(Boolean).join('・');
     calc();
   }
-  function calc() {
-    const r = D.races.find(x => x.key === st.key), out = st.out[r.key] || {}, od = st.odds[r.key] || {};
-    const L = r.runners.filter(h => h.p && !(h.num in out ? out[h.num] : h.out));
+  function calc(quiet) {
+    const r = D.races.find(x => x.key === st.key);
+    const L = r.runners.filter(h => h.p && !isOut(r, h));
     if (L.length < 2) { cur = null; $('list').innerHTML = '<p>2頭以上いないと計算できません。除外を外してください。</p>'; $('tick').innerHTML = ''; return; }
-    const odds = L.map(h => h.num in od ? od[h.num] : h.odds), full = odds.every(o => o >= 1), nums = L.map(h => h.num);
+    const odds = L.map(h => winOdds(r, h)), full = odds.every(o => o >= 1), nums = L.map(h => h.num);
     const P = S.prep(L.map((h, i) => ({ s: h.s, e: h.e, g: L.length > 1 ? i / (L.length - 1) : 0 })), D.stage), dev = develop(P, L.length);
     let sim = dev, sd = null, mu = null;
     if (st.how !== 'sim') {
@@ -37,8 +77,9 @@
       if (st.how === 'mix' && full) p = K.blend(p, K.market(odds), D.ab);
       sd = L.map(h => h.sd); mu = K.calibrate(L.map(h => h.mu), sd, p); sim = K.simulate(mu, sd); sim.win = p;
     }
-    cur = { r, L, odds, full, P, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums) };
-    drawFlow(); drawTrend(); drawList(); drawTickets(); stage();
+    const ai = L.reduce((s, h) => s + h.p, 0), fair = full ? K.blend(L.map(h => h.p / ai), K.market(odds), D.ab) : null, same = quiet && cur?.r === r && cur.L.length === L.length;
+    cur = { r, L, odds, full, fair, P, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums), ev: fairEV(r, { T: sim.T, m: sim.m, win: sim.win }, nums) };
+    drawFlow(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
   }
   // 展開シミュレーションを1万回
   const opt = () => ({ z: st.pace === '' ? undefined : +st.pace, front: +st.front, inn: +st.inn });
@@ -71,22 +112,26 @@
     const { r, L, odds, p, top3, dev } = cur, live = new Map(L.map((h, i) => [h.num, i])), mx = Math.max(...p), foc = document.activeElement?.id;
     const ord = [...r.runners].sort((a, b) => (p[live.get(b.num)] ?? -1) - (p[live.get(a.num)] ?? -1));
     $('list').innerHTML = `<div class="r h"><span>馬番</span><span>馬名</span><span>能力</span><span>1着になる確率</span><span>3着以内</span><span>最初に先頭</span><span>単勝オッズ</span><span class="ev" style="font:inherit">期待値</span><span>除外</span></div>` + ord.map(h => {
-      const i = live.get(h.num), on = i !== undefined, o = on ? odds[i] : (st.odds[r.key]?.[h.num] ?? h.odds);
+      const i = live.get(h.num), on = i !== undefined, o = on ? odds[i] : winOdds(r, h);
       return `<div class="r${on ? '' : ' gone'}">${cap(h)}<div><b>${esc(h.horse)}</b><small>${esc(h.jockey)}${h.weight ? ' ' + h.weight + 'kg' : ''}</small></div>
       <div class="ab">${h.p ? (h.seen ? `<small class="mo">能力 </small>${h.a.toFixed(0)} <small>±${h.as.toFixed(0)}</small>` : '<small>成績データなし</small>') : ''}</div>
-      <div class="p">${on ? `<i style="width:${p[i] / mx * 64}%"></i><strong>${pct(p[i])}</strong>` : '除外'}</div><div class="t3">${on ? `<small class="mo">3着以内 </small>${pct(top3[i], 0)}` : ''}</div><div class="ld">${on ? `<small class="mo">先頭 </small>${pct(dev.lead[i], 0)}` : ''}</div>
+      <div class="p">${on ? `<i style="width:${p[i] / mx * 64}%"></i><strong>${pct(p[i])}</strong>` : gone(r, h) ? '取消（オッズなし）' : '除外'}</div><div class="t3">${on ? `<small class="mo">3着以内 </small>${pct(top3[i], 0)}` : ''}</div><div class="ld">${on ? `<small class="mo">先頭 </small>${pct(dev.lead[i], 0)}` : ''}</div>
       <div class="od"><input type="number" id="o${h.num}" data-n="${h.num}" min="1" step="0.1" inputmode="decimal" value="${o ?? ''}" aria-label="${h.num}番の単勝オッズ"></div>
-      <div class="ev">${on && o ? (p[i] * o).toFixed(2) : '–'}</div><div class="out"><input type="checkbox" id="x${h.num}" data-x="${h.num}" ${on ? '' : 'checked'} aria-label="${h.num}番を除外"></div>${on ? `<details class="read" data-d="${h.num}" ${(st.see[r.key + h.num] ?? ord.indexOf(h) < 3) ? 'open' : ''}><summary>${lastRun(h)}</summary>${reasons(h)}</details>` : ''}</div>`;
+      <div class="ev">${on && cur.fair ? (cur.fair[i] * o).toFixed(2) : '–'}</div><div class="out"><input type="checkbox" id="x${h.num}" data-x="${h.num}" ${on ? '' : 'checked'} aria-label="${h.num}番を除外"></div>${on ? `<details class="read" data-d="${h.num}" ${(st.see[r.key + h.num] ?? ord.indexOf(h) < 3) ? 'open' : ''}><summary>${lastRun(h)}</summary>${reasons(h)}</details>` : ''}</div>`;
     }).join('') + (st.how === 'mix' && !cur.full ? '<p class="m" style="padding-top:8px">全頭のオッズがまだないので、AIの計算だけの勝率です。全頭ぶん入れると混ざります。</p>' : '');
     if (foc && /^[ox]\d+$/.test(foc)) $(foc)?.focus();
   }
   function drawTickets() {
-    const tk = st.tk[st.key] || {};
+    const tk = st.tk[st.key] || {}, E = cur.ev[st.kind], l = liveOf(cur.r)?.[LK[st.kind]], norm = k => String(k).replace(/→/g, '-');
     $('kinds').innerHTML = KIND.map(k => `<button data-k="${k}" aria-pressed="${k === st.kind}">${k}</button>`).join('');
+    const byEV = st.tsort === 'ev' && E, all = byEV ? Object.entries(E).sort((a, b) => b[1].ev - a[1].ev).map(([k, x]) => [/単/.test(st.kind) ? k.replace(/-/g, '→') : k, x.p]) : cur.tk[st.kind];
+    const good = Object.entries(cur.ev).map(([t, e]) => [t, Object.values(e).filter(x => x.ev >= 1).length]), tot = good.reduce((s, x) => s + x[1], 0);
+    $('look').innerHTML = good.length ? (tot ? `<b>補正後の期待値1以上：${good.filter(x => x[1]).map(x => `${x[0]} ${x[1]}点`).join('・')}</b><br><small>過去の検証では、ここまで絞っても勝てる証拠はありませんでした（馬単は76レースで的中0）。</small>` : '<b>見：馬連・馬単・三連複・三連単に、割に合う目はありません</b><br><small>オッズが動くと変わります。</small>') : '<small>オッズが出ると、割に合う目があるかをここに出します。</small>';
     const head = '<div class="t m"><span>買い目</span><span>確率</span><span>損益分岐</span><span>今のオッズ</span><span>期待値</span></div>';
-    const row = ([k, p]) => { const id = st.kind + k, o = tk[id]; return `<div class="t"><b>${k}</b><span>${pct(p)}</span><span>${(1 / p).toFixed(1)}</span><input type="number" min="1" step="0.1" inputmode="decimal" data-t="${id}" data-p="${p}" value="${o ?? ''}" aria-label="${st.kind} ${k} のオッズ"><b>${o ? (o * p).toFixed(2) : '–'}</b></div>`; };
-    const a = cur.tk[st.kind].slice(0, 12), m = Math.ceil(a.length / 2);
-    $('tick').innerHTML = `<div>${head}${a.slice(0, m).map(row).join('')}</div><div>${head}${a.slice(m).map(row).join('')}</div>`;
+    const row = ([k, p]) => { const id = st.kind + k, x = E?.[norm(k)], q = x ? x.p : p, o = tk[id] ?? x?.o ?? l?.[norm(k)], ev = x ? (o * q) : null; return `<div class="t${ev >= 1 ? ' hot' : ''}"><b>${k}</b><span>${pct(q, q < 0.01 ? 2 : 1)}</span><span>${(1 / q).toFixed(1)}</span><input type="number" min="1" step="0.1" inputmode="decimal" data-t="${id}" data-p="${x ? q : ''}" value="${o ?? ''}" aria-label="${st.kind} ${k} のオッズ"><b>${ev ? ev.toFixed(2) : '–'}</b></div>`; };
+    const a = all.slice(0, st.more ? 60 : 12), m = Math.ceil(a.length / 2);
+    $('tick').innerHTML = `<div>${head}${a.slice(0, m).map(row).join('')}</div><div>${head}${a.slice(m).map(row).join('')}</div>`; $('tmore').textContent = st.more ? '少なく見る' : 'もっと見る';
+    $('tnote').textContent = E ? '確率と期待値は、AIとオッズを過去の実績に合わせて混ぜた「補正後」の数字です。' : /ワイド|複勝/.test(st.kind) ? 'ワイドと複勝は、期待値の補正をまだ用意していないので、確率とオッズだけ出します。' : 'オッズがまだないので、シミュレーションで出た割合です。';
   }
 
   /* ---------- コースの絵とアニメーション ---------- */
@@ -164,7 +209,7 @@
     <h3 style="margin-top:34px">単勝の回収率</h3><div class="led">${t.bets.map(s => `<div class="st"><div><b>${esc(s.name)}</b><br><small>${s.n.toLocaleString()}点・回収率 <b>${pct(s.roi, 0)}</b>・的中 ${pct(s.hit, 0)}</small></div><div class="ax"><i style="left:${x(s.lo)}%;width:${x(s.hi) - x(s.lo)}%"></i><u style="left:${x(s.roi)}%"></u><s style="left:${x(1)}%"></s></div></div>`).join('')}</div>
     <p class="m">赤い線が実際の回収率、帯が「運のぶれ」の幅（95%）、黒い線が100%です。どの買い方も100%に届いていません。確定オッズでの計算です。</p>
     <h3 style="margin-top:34px">馬連・ワイド・三連複にも、もうかる歪みはなかった</h3><div class="scroll"><table class="lg"><thead><tr><th>買い方ごとの回収率</th><th>1〜10番人気</th><th>21番人気以下</th><th>期待値1以上</th></tr></thead><tbody>${t.exo.map(e => `<tr><td>${esc(e.name)}</td><td><b>${pct(e.top, 0)}</b></td><td>${pct(e.rest, 0)}</td><td>${pct(e.ev, 0)}</td></tr>`).join('')}</tbody></table></div><p class="m">人気薄の組み合わせほど回収率が低く、売れすぎています。</p>`;
-    const ev = t.bets.find(b => b.name.startsWith('期待値')); $('warn').textContent = `過去${t.races.toLocaleString()}レースの検証では、AIの期待値が1以上の馬を全部買うと、回収率は${pct(ev.roi, 0)}でした。`;
+    const ev = t.bets.find(b => b.name.startsWith('期待値')); $('warn').textContent = `過去${t.races.toLocaleString()}レースの検証では、補正前のAIの期待値が1以上の馬を全部買うと、回収率は${pct(ev.roi, 0)}でした。今は、オッズを重く見て補正した期待値を出しています。`;
   }
 
   /* ---------- 操作 ---------- */
@@ -190,7 +235,9 @@
       if (d.x) { (st.out[st.key] ||= {})[d.x] = e.target.checked; calc(); }
     };
     $('kinds').onclick = e => { const k = e.target.dataset.k; if (k && cur) { st.kind = k; drawTickets(); } };
-    $('tick').oninput = e => { const { t, p } = e.target.dataset, v = +e.target.value; (st.tk[st.key] ||= {})[t] = v || undefined; e.target.nextElementSibling.textContent = v ? (v * p).toFixed(2) : '–'; };
+    $('tick').oninput = e => { const { t, p } = e.target.dataset, v = +e.target.value; (st.tk[st.key] ||= {})[t] = v || undefined; e.target.nextElementSibling.textContent = v && p ? (v * p).toFixed(2) : '–'; };
+    $('tsort').onchange = e => { st.tsort = e.target.value; if (cur) drawTickets(); };
+    $('tmore').onclick = () => { st.more = !st.more; if (cur) drawTickets(); };
     $('q').oninput = $('sort').onchange = () => { st.show = 40; drawHorses(); };
     $('more').onclick = () => { st.show += 60; drawHorses(); };
     $('hl').onclick = e => { const b = e.target.closest('[data-h]'); if (b) { st.open = st.open === b.dataset.h ? null : b.dataset.h; drawHorses(); } };
@@ -204,6 +251,7 @@
     if (!D.races.length) { $('title').textContent = '今日は南関の開催がありません'; $('cond').textContent = '次の出馬表が出ると、ここに予想が並びます。'; for (const i of ['day', 'run', 'oval', 'sortr']) $(i).style.display = 'none'; document.querySelector('#v-race > .in').hidden = true; return; }
     $('day').innerHTML = [...new Map(D.races.map(r => [group(r), r])).values()].map(r => `<option value="${esc(group(r))}">${jd(r.date)}（${wd(r.date)}）${esc(r.venue)}</option>`).join('');
     pickRace(D.races.find(r => r.key === st.key) || next(D.races));
+    loadLive(); setInterval(() => { if (!document.hidden) loadLive(); }, 180e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) loadLive(); });
   };
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => ({ view: st.view, key: st.key, kind: st.kind, how: st.how, odds: st.odds, out: st.out, tk: st.tk, pace: st.pace, front: st.front, inn: st.inn }));

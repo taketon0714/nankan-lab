@@ -1,0 +1,28 @@
+name: オッズの自動更新
+on:
+  schedule: # 日本時間 10:05、12:35、15:50。開催がない日はすぐ終わる。重なった分は前の回が終わるまで待つ
+    - cron: '5 1 * * *'
+    - cron: '35 3 * * *'
+    - cron: '50 6 * * *'
+  workflow_dispatch:
+    inputs:
+      once:
+        description: 1回だけ取る
+        type: boolean
+        default: true
+permissions:
+  contents: write
+concurrency:
+  group: odds
+  cancel-in-progress: false
+jobs:
+  odds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 pipeline/odds.py ${{ inputs.once && 'once' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
