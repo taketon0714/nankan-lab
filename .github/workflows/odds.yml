@@ -1,9 +1,8 @@
 name: オッズの自動更新
 on:
-  schedule: # 日本時間 10:05、12:35、15:50。開催がない日はすぐ終わる。重なった分は前の回が終わるまで待つ
-    - cron: '5 1 * * *'
-    - cron: '35 3 * * *'
-    - cron: '50 6 * * *'
+  schedule: # GitHubの時間指定は遅れたり抜けたりするので、日本時間 9:43〜19:43 に30分おきに試す。動いている間に来た分は待つだけ
+    - cron: '13,43 1-10 * * *'
+    - cron: '43 0 * * *'
   workflow_dispatch:
     inputs:
       once:
@@ -12,6 +11,7 @@ on:
         default: true
 permissions:
   contents: write
+  actions: write # 時間切れのとき、続きを自分で起動するため
 concurrency:
   group: odds
   cancel-in-progress: false
@@ -24,5 +24,9 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 pipeline/odds.py ${{ inputs.once && 'once' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: success()
+        run: if [ -f "$RUNNER_TEMP/more" ]; then gh workflow run odds.yml -R "$GITHUB_REPOSITORY" -f once=false; fi
         env:
           GH_TOKEN: ${{ github.token }}

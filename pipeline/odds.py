@@ -64,4 +64,5 @@ def main():
             bad+=1; print(now().strftime('%H:%M:%S'),'失敗',type(e).__name__,flush=True)
             if bad>=8: raise SystemExit('続けて失敗したので終了')
         time.sleep(max(125,WAIT*min(bad+1,4)-(time.time()-t)))
+    if end<max(P): open(os.path.join(os.environ.get('RUNNER_TEMP','/tmp'),'more'),'w').close() # まだレースが残っているので次の回へ
 main()
