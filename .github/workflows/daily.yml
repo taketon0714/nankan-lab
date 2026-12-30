@@ -1,9 +1,8 @@
 name: 毎朝の予想
 on:
   schedule:
-    # GitHubの時間指定は抜けることがあるので、日本時間 7:17、8:17、8:47、9:17 に試す（月次データは1日1回しか取らない）
-    - cron: '17,47 23 * * *'
-    - cron: '17 22,0 * * *'
+    # GitHubの時間指定は何時間も遅れたり抜けたりするので、日本時間 0:17〜9:47 に30分おきに試す。朝5時より前と、今日の分ができた後は何もしない
+    - cron: '17,47 15-23,0 * * *'
   workflow_dispatch:
     inputs:
       site_only:
@@ -18,7 +17,20 @@ concurrency:
   group: daily
   cancel-in-progress: false
 jobs:
+  need:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+    steps:
+      - id: c
+        run: |
+          if [ "${{ github.event_name }}" != schedule ]; then echo go=1 >> "$GITHUB_OUTPUT"; exit 0; fi
+          export TZ=Asia/Tokyo
+          day=$(curl -sS -m 60 "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/made.txt?$(date +%s)" || true)
+          if [ "$(date +%-H)" -ge 5 ] && [ "$day" != "$(date +%F)" ]; then echo go=1 >> "$GITHUB_OUTPUT"; fi
   predict:
+    needs: need
+    if: needs.need.outputs.go == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment:
@@ -28,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: 今の予想をそのまま使う
         if: inputs.site_only
-        run: for f in data horses; do curl -sS -f -m 60 -o site/$f.json "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/$f.json?$(date +%s)"; done
+        run: curl -sS -f -m 60 -o site/made.txt "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/made.txt?$(date +%s)" || rm -f site/made.txt; for f in data horses; do curl -sS -f -m 60 -o site/$f.json "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/$f.json?$(date +%s)"; done
       - name: 前回までの公式データを使い回す
         if: ${{ !inputs.site_only }}
         uses: actions/cache/restore@v4
@@ -40,6 +52,7 @@ jobs:
         if: ${{ !inputs.site_only }}
         run: |
           bash pipeline/run.sh
+          if [ "$(TZ=Asia/Tokyo date +%-H)" -ge 5 ]; then TZ=Asia/Tokyo date +%F > site/made.txt; fi
           { echo '```'; cat pipeline/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: 公式データを保存
         if: ${{ always() && !inputs.site_only }}
