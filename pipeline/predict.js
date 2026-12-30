@@ -39,8 +39,9 @@ const L=new Map(log.map(x=>[x.k,x]));
 for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y)=>y.p-x.p);const t=r.post&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'0000';if(now.toISOString().slice(11,16).replace(':','')<t&&a.length>1)L.set(r.key,{k:r.key,t:stamp,n:a.map(h=>h.num),p:a.map(h=>h.p),s:[...a].sort((x,y)=>y.ps-x.ps).map(h=>[h.num,h.ps]),b:Object.fromEntries(Object.entries(r.pick).map(([t,v])=>[t,v.map(y=>y[0])])),c:r.c,o2:r.runners.filter(h=>h.p&&h.ov.length>=2).map(h=>h.num)})}
 // 中穴狙いは朝にはオッズがないので、全レースが終わったあと、締め切り時のオッズで朝の予想から買い目を決めて記録する
 const lv=read('live.json',{r:{},t:''}),end=k=>{const r=out.find(x=>x.key===k);return r&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'9999'};
-for(const x of L.values())if(x.c&&!x.b.m&&lv.t.slice(0,10)===x.k.slice(0,10)&&lv.t.slice(11).replace(':','')>=end(x.k)){const o=lv.r[x.k];if(!o||!o.s||!o.t)continue;const q=out.find(y=>y.key===x.k),cut=x.n.some(n=>!o.s[n]),ai=cut?q.runners.filter(h=>h.p).map(h=>[h.num,h.ps]):x.s; // 取消が出たレースは、取消馬を抜いて計算し直した確率を使う（画面と同じ）
-  const m=S.mid(ai.filter(([n])=>o.s[n]).map(([n,p])=>({num:n,ai:p,odds:o.s[n],bad:x.o2.includes(n)})),cut?q.c:x.c,o.t);if(m){x.b.m=m.c.map(y=>y.k);delete x.c;delete x.o2;delete x.r}}
+for(const x of L.values())if(x.c&&!x.b.m&&lv.t.slice(0,10)===x.k.slice(0,10)&&lv.t.slice(11).replace(':','')>=end(x.k)){const o=lv.r[x.k];if(!o||!o.s||!o.t)continue;let ai=x.s,c3=x.c;
+  if(x.n.some(n=>!o.s[n])){const g=out.find(y=>y.key===x.k).runners.filter(h=>h.p&&o.s[h.num]),n=g.length;if(n<4)continue;const P1=S.prep(g.map((h,i)=>({s:h.s,e:h.e,g:i/(n-1)})),stage),U=K.rng(9),w=Array(n).fill(0),T=new Map();for(let i=0;i<10000;i++){const v=S.run(P1,stage,U,{}).f,t=v.map((_,j)=>j).sort((a,b)=>v[b]-v[a]);w[t[0]]++;const k=t[0]*10000+(t[1]+1)*100+t[2]+1;T.set(k,(T.get(k)||0)+1)}ai=g.map((h,i)=>[h.num,w[i]/10000]);c3=K.tickets({T,m:10000},g.map(h=>h.num)).三連複} // 取消が出たレースは、画面と同じく取消馬を抜いて走らせ直す
+  const m=S.mid(ai.filter(([n])=>o.s[n]).map(([n,p])=>({num:n,ai:p,odds:o.s[n],bad:x.o2.includes(n)})),c3,o.t);if(m){x.b.m=m.c.map(y=>y.k);delete x.c;delete x.o2;delete x.r}}
 for(const x of L.values())if(!x.w&&pay[x.k])x.w=pay[x.k];
 // 推奨買い目の答え合わせ（取消・除外の馬を含む目は返還として100円に数える）
 const dn=new Map(done.map(r=>[r.key,new Set(r.runners.filter(h=>h.out).map(h=>h.num))]));
