@@ -39,6 +39,8 @@
     return out}
   // 期待値で買う目：期待値0.9以上を点数の上限なしで全部。それより高いオッズは期待値の数字が当てにならなかったので出さない。三連複は回収率76%、南関の馬連は未検証なので対象外
   const VMAX={単勝:40,馬単:15,馬連:15};
-  const buys=(E,nk)=>E?Object.keys(VMAX).filter(t=>E[t]&&!(nk&&t==='馬連')).flatMap(t=>Object.entries(E[t]).filter(([,x])=>x.ev>=.9&&x.o<VMAX[t]).map(([k,x])=>({t,k,...x}))).sort((a,b)=>b.ev-a.ev):[];
+  // i:{w:勝率, nums, s:単勝オッズ, skip:買われすぎの印がある馬番}。印のある馬と、AIの勝率が人気の7割に届かない馬を含む目は除く（どちらも前半・後半とも回収率が低かった）
+  const buys=(E,nk,i)=>{if(!E)return[];const t0=i.nums.reduce((a,n)=>a+1/i.s[n],0),W=i.w.reduce((a,b)=>a+b,0),no=new Set(i.nums.filter((n,j)=>i.skip.has(n)||i.w[j]/W*i.s[n]*t0<.7));
+    return Object.keys(VMAX).filter(t=>E[t]&&!(nk&&t==='馬連')).flatMap(t=>Object.entries(E[t]).filter(([k,x])=>x.ev>=.9&&x.o<VMAX[t]&&!k.split('-').some(n=>no.has(+n))).map(([k,x])=>({t,k,...x}))).sort((a,b)=>b.ev-a.ev)};
   root.RaceSim={value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
