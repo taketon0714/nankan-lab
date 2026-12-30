@@ -17,7 +17,7 @@
     if(bad.length)return{race,say:`${bad.join('番、')}番の馬はこのレースにいません。`};
     if(un&&!all.length)return{race,say:`「${un}」という馬は、このレースに見つかりません。馬番でも聞けます。`};
     if(!all.length){
-      if(/穴/.test(s))return{race,ask:'穴'};if(/危険|危ない|買われすぎ|消し/.test(s))return{race,ask:'危険'};if(/展開|ペース|逃げ|前残り|差し/.test(s))return{race,ask:'展開'};if(/おすすめ|オススメ|お勧め|推奨|何(?:を|が)?(?:買|い)|どれ|本命|軸/.test(s))return{race,ask:'推奨'};
+      if(/荒れ|波乱|堅い|固い|堅そう|万馬券/.test(s))return{race,ask:'波乱'};if(/穴/.test(s))return{race,ask:'穴'};if(/危険|危ない|買われすぎ|消し/.test(s))return{race,ask:'危険'};if(/展開|ペース|逃げ|前残り|差し/.test(s))return{race,ask:'展開'};if(/おすすめ|オススメ|お勧め|推奨|何(?:を|が)?(?:買|い)|どれ|本命|軸/.test(s))return{race,ask:'推奨'};
       return race&&!s.replace(/[のはをがで?\s]/g,'')?{race,ask:'推奨'}:{race,say:null}}
     if(!t&&all.length>=2&&/どっち|どちら|どれ|比べ|比較/.test(s))return{race,ask:'比較',nums:all};
     const box=/box|ボックス/i.test(s)||/[⇔⇄↔]/.test(s),ax=/軸|流し|ながし|から/.test(s);

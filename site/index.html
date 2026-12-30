@@ -45,13 +45,13 @@ nav a[aria-current]{border-color:var(--red);color:var(--red)}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px;margin-top:12px}#cards button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 8px;text-align:left;padding:6px 10px;border-color:transparent;align-items:center;line-height:1.35}#cards button[aria-pressed=true]{border-color:var(--red)}#cards small{grid-column:1/4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cards .f{width:24px;height:24px;font-size:14px}#cards strong{text-align:right}
 @media(max-width:560px){#cards{display:flex;overflow-x:auto;padding-bottom:6px}#cards button{flex:none;width:182px}}
 .star{color:var(--red);letter-spacing:1px;white-space:nowrap}.star i{font-style:normal;color:var(--ink);opacity:.2}#cards .star{grid-column:1/4;font-size:15px;line-height:1.2}#conf .star{font-size:22px;background:var(--bg);border-radius:4px;padding:0 8px}#conf{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-block:4px}
-#cards button{font-size:14px;white-space:nowrap}#oval{--red:#d3122b}#title{margin:14px 0 2px}#track .m{color:inherit}
+#cards button{font-size:14px;white-space:nowrap}#cards .cu{grid-column:1/4;display:flex;justify-content:space-between;align-items:center}.up{font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:4px;padding:0 6px;line-height:1.5;white-space:nowrap}.up.hi{border-color:var(--warn);color:var(--warn)}#ups{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-block:4px}#ups .up{font-size:16px;background:var(--bg);padding:1px 10px}#oval{--red:#d3122b}#title{margin:14px 0 2px}#track .m{color:inherit}
 #oval{display:block;width:100%;height:auto;margin-top:8px}
 #res{min-height:30px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-weight:700}#res>span{display:inline-flex;gap:6px;align-items:center}
 </style>
 <div id="track"><div class="in">
-  <div class="pick"><select id="date" aria-label="開催日"></select><select id="venue" aria-label="競馬場"></select><select id="sortr" aria-label="レースの並べ方"><option value="no">レース順</option><option value="star">自信のある順</option></select><button class="go" id="run">1レース走らせる</button></div>
-  <div id="cards" role="group" aria-label="レースを選ぶ"></div><h2 id="title"></h2><p id="conf"></p><p class="m" id="cond"></p>
+  <div class="pick"><select id="date" aria-label="開催日"></select><select id="venue" aria-label="競馬場"></select><select id="sortr" aria-label="レースの並べ方"><option value="no">レース順</option><option value="star">自信のある順</option><option value="up">荒れそうな順</option></select><button class="go" id="run">1レース走らせる</button></div>
+  <div id="cards" role="group" aria-label="レースを選ぶ"></div><h2 id="title"></h2><p id="conf"></p><p id="ups"></p><p class="m" id="cond"></p>
   <p id="live"></p><p id="done"></p>
   <svg id="oval" viewBox="0 0 1000 330" role="img" aria-label="コースを走る馬の模式図"></svg>
   <div id="res" aria-live="polite"></div>

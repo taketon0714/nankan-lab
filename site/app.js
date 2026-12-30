@@ -15,6 +15,14 @@
   const stars = n => `<span class="star" role="img" aria-label="自信 5段階の${n}">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
   const WORD = ['', '難解', 'やや難解', 'ふつう', '自信あり', 'かなり自信あり'];
 
+  /* ---------- 波乱度：三連複が100倍以上つく見込み。AIの勝率のばらけ方と頭数から出す（式と成績は test.json の ups） ---------- */
+  const UW = ['', '堅い', 'やや堅い', 'ふつう', '荒れそう', '大荒れ注意'];
+  function upset(r) {
+    const p = r.runners.filter(h => h.p && !isOut(r, h)).map(h => h.ps), s = p.reduce((a, b) => a + b, 0), n = p.length; if (n < 5 || !test?.ups) return null;
+    const q = p.map(x => x / s), H = -q.reduce((a, x) => a + (x > 0 ? x * Math.log(x) : 0), 0), b = test.ups.b, x = 1 / (1 + Math.exp(-(b[0] + b[1] * H + b[2] * Math.log(n) + b[3] * Math.max(...q))));
+    return { p: x, v: [0.08, 0.15, 0.25, 0.35].filter(c => x >= c).length + 1 };
+  }
+
   /* ---------- 競馬場 ---------- */
   const NK = ['大井', '船橋', '川崎', '浦和'], isNK = v => NK.includes(v), CODE = { 大井: 'ooi', 船橋: 'funabashi', 川崎: 'kawasaki', 浦和: 'urawa', 門別: 'monbetsu', 盛岡: 'morioka', 水沢: 'mizusawa', 金沢: 'kanazawa', 笠松: 'kasamatsu', 名古屋: 'nagoya', 園田: 'sonoda', 姫路: 'himeji', 高知: 'kochi', 佐賀: 'saga' };
   // 南関とそれ以外では、AIの重み・展開の係数・過去の成績が別
@@ -91,9 +99,10 @@
   const group = r => r.date + '|' + r.venue;
   function pickRace(r) {
     cancelAnimationFrame(anim); $('run').disabled = false; const was = st.key && D.races.find(x => x.key === st.key)?.venue; st.key = r.key; setG(r.venue); drawDays(r); if (live && live.v !== r.venue) live = null; if (was !== r.venue && ready) loadLive();
-    $('cards').innerHTML = D.races.filter(x => group(x) === group(r)).sort((x, y) => st.sort === 'star' ? Math.max(...y.runners.map(h => h.ps || 0)) - Math.max(...x.runners.map(h => h.ps || 0)) : x.no - y.no).map(x => { const t = x.runners.filter(h => h.p).sort((a, b) => b.ps - a.ps)[0]; return `<button data-r="${esc(x.key)}" aria-pressed="${x === r}"><span>${x.no}R <span style="font-weight:400">${clock(x.post)}</span></span><span style="justify-self:end">${t ? cap(t) : ''}</span><strong>${t ? pct(t.ps, 0) : ''}</strong><small>${t ? esc(t.horse) : ''}</small>${stars(starOf(x))}</button>`; }).join('');
+    $('cards').innerHTML = D.races.filter(x => group(x) === group(r)).sort((x, y) => st.sort === 'star' ? Math.max(...y.runners.map(h => h.ps || 0)) - Math.max(...x.runners.map(h => h.ps || 0)) : st.sort === 'up' ? (upset(y)?.p || 0) - (upset(x)?.p || 0) : x.no - y.no).map(x => { const t = x.runners.filter(h => h.p).sort((a, b) => b.ps - a.ps)[0]; return `<button data-r="${esc(x.key)}" aria-pressed="${x === r}"><span>${x.no}R <span style="font-weight:400">${clock(x.post)}</span></span><span style="justify-self:end">${t ? cap(t) : ''}</span><strong>${t ? pct(t.ps, 0) : ''}</strong><small>${t ? esc(t.horse) : ''}</small><span class="cu">${stars(starOf(x))}${upset(x) ? `<span class="up${upset(x).v >= 4 ? ' hi' : ''}">波乱 ${upset(x).v}</span>` : ''}</span></button>`; }).join('');
     $('title').textContent = `${r.venue} ${r.no}R　${r.dist}m`;
-    { const n = starOf(r), s = G.t.stars[n - 1]; $('conf').innerHTML = `${stars(n)} <b>${WORD[n]}</b>　<span>過去の★${n}のレースでは、1位の馬が${pct(s.単勝[0], 0)}勝っています</span>`; }
+    { const n = starOf(r), s = G.t.stars[n - 1]; $('conf').innerHTML = `${stars(n)} <b>${WORD[n]}</b>　<span>過去の★${n}のレースでは、1位の馬が${pct(s.単勝[0], 0)}勝っています</span>`;
+      const u = upset(r); $('ups').innerHTML = u ? `<span class="up${u.v >= 4 ? ' hi' : ''}">波乱度 ${u.v}</span> <b>${UW[u.v]}</b>　<span>三連複が100倍以上つく見込み ${pct(u.p, 0)}</span>` : ''; }
     $('cond').textContent = [r.cls, clock(r.post) && clock(r.post) + '発走', r.turn + '回り', r.going && '馬場 ' + r.going, r.runners.length + '頭'].filter(Boolean).join('・');
     calc();
   }
@@ -253,6 +262,7 @@
       const N = horseNotes(L.map((h, i) => [h.num, cur.full ? cur.odds[i] : -cur.p[i]]).sort((x, y) => x[1] - y[1]).slice(0, 6).map(x => x[0])).filter(x => /買われすぎ|割高/.test(x)), top = cur.full ? '人気の上位6頭' : 'AIの上位6頭';
       return N.length ? `<p class="v">${top}で、気をつけたい馬</p>${ul(N)}` : `<p>${top}に、買われすぎの印がついた馬はいません。</p>`;
     }
+    if (a.ask === '波乱') { const u = upset(r); if (!u) return '<p>頭数が少ないので、波乱度は出していません。</p>'; const s = test.ups.t[u.v - 1]; return `<p class="v">波乱度は${u.v}（${UW[u.v]}）です。三連複が100倍以上つく見込みは${pct(u.p, 0)}です。</p>${ul([`過去の波乱度${u.v}のレースでは、100倍以上が${pct(s.man, 0)}、三連複の配当の真ん中は${s.med.toLocaleString()}円でした`, `単勝10倍以上の馬が勝ったのは${pct(s.ana, 0)}`])}<p class="m">荒れやすいレースほどもうかる、という傾向は確かめられていません。</p>`; }
     if (a.ask === '展開') {
       const i = dev.lead.indexOf(Math.max(...dev.lead)), [f, s] = paced().map(x => n => probIn(x, '単勝', String(n))), g = L.map(h => [h.num, f(h.num) - s(h.num)]).sort((x, y) => y[1] - x[1]), up = g[0], dn = g[g.length - 1];
       return `<p class="v">先頭に立ちそうなのは${L[i].num}番です（${pct(dev.lead[i], 0)}）。</p>${ul([`ペースは、速い${pct(dev.fast, 0)}、ふつう${pct(1 - dev.fast - dev.slow, 0)}、遅い${pct(dev.slow, 0)}`, up[1] > 0.01 ? `速い流れで勝率が上がるのは${up[0]}番（遅いと${nice(s(up[0]))}、速いと${nice(f(up[0]))}）` : '', dn[1] < -0.01 ? `遅い流れで勝率が上がるのは${dn[0]}番（速いと${nice(f(dn[0]))}、遅いと${nice(s(dn[0]))}）` : ''])}`;
@@ -360,6 +370,7 @@
     <h3 style="margin-top:34px">推奨買い目の成績（これからの記録）</h3>${bets()}
     <h3 style="margin-top:34px">星ごとの的中率</h3><p class="m">${esc(t.starsFrom)}の${t.stars.reduce((s, x) => s + x.n, 0).toLocaleString()}レースを、毎月それより前のデータだけで予想した結果です。</p><div class="scroll"><table class="lg"><thead><tr><th>自信</th><th>レース数</th><th>単勝1点</th><th>馬単1点</th><th>三連複1点</th><th>三連単3点</th></tr></thead><tbody>${[...t.stars].reverse().map(s => `<tr><td>${stars(s.star)}</td><td>${s.n.toLocaleString()}<br><small>${pct(s.share, 0)}</small></td>${['単勝', '馬単', '三連複', '三連単'].map(k => `<td><b>${pct(s[k][0], 0)}</b><br><small>回収 ${pct(s[k][1], 0)}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="m">太字が的中率です。星は「当たりやすさ」で、「もうかりやすさ」ではありません。どの星でも、回収率は100%に届いていません。</p>
     ${t.ven ? `<h3 style="margin-top:34px">競馬場ごとの成績</h3><p class="m">同じ期間の全レースを、AIの1位や一番出やすい目で買ったときの成績です。</p><div class="scroll"><table class="lg"><thead><tr><th>競馬場</th><th>レース数</th><th>単勝1点</th><th>馬単1点</th><th>三連複1点</th><th>三連単3点</th></tr></thead><tbody>${[...t.ven].sort((a, b) => b.単勝[1] - a.単勝[1]).map(s => `<tr><td>${esc(s.v)}</td><td>${s.n.toLocaleString()}</td>${['単勝', '馬単', '三連複', '三連単'].map(k => `<td><b>${pct(s[k][0], 0)}</b><br><small>回収 ${pct(s[k][1], 0)}</small></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    <h3 style="margin-top:34px">波乱度と、実際に荒れた割合</h3><p class="m">${esc(test.ups.from)}の${test.ups.races.toLocaleString()}レース（全国）です。式を作るときに使っていない期間で確かめました。</p><div class="scroll"><table class="lg"><thead><tr><th>波乱度</th><th>レース数</th><th>三連複100倍以上</th><th>三連複の真ん中の配当</th><th>単勝10倍以上が勝利</th></tr></thead><tbody>${test.ups.t.map(s => `<tr><td>${s.v}　${UW[s.v]}</td><td>${s.n.toLocaleString()}</td><td><b>${pct(s.man, 0)}</b></td><td>${s.med.toLocaleString()}円</td><td>${pct(s.ana, 0)}</td></tr>`).join('')}</tbody></table></div><p class="m">波乱度は、AIの勝率のばらけ方と頭数から出しています。オッズは使っていないので、朝から見られます。荒れやすいレースほど回収率が高い、という傾向は確かめられていません。</p>
     <h3 style="margin-top:34px">買われすぎの馬（単勝を全部買ったときの回収率）</h3><div class="scroll"><table class="lg"><thead><tr><th>タイプ</th><th>2024年4月〜25年</th><th>2026年</th></tr></thead><tbody>${t.over.map(o => `<tr><td>${esc(o[0])}</td><td>${pct(o[1], 0)}</td><td><b>${pct(o[2], 0)}</b></td></tr>`).join('')}</tbody></table></div><p class="m">印が2つ以上の馬は、買い目から外しています。${nk ? '1つだけの馬まで外すと回収率が下がったので、注意の表示だけにしています。' : ''}</p>
     ${!t.stage ? '' : `<h3 style="margin-top:34px">展開シミュレーションの実力</h3><div class="sc"><div><small>1位の的中</small><strong>${pct(t.stage.hit, 0)}</strong></div><div><small>単勝の回収率</small><strong>${pct(t.stage.roi, 0)}</strong></div><div><small>最初に先頭の馬を的中</small><strong>${pct(t.stage.lead, 0)}</strong></div></div><p class="m">1位の馬の成績です。最初に先頭へ立つ馬は、適当に選ぶと${pct(t.stage.leadRnd, 0)}しか当たりません。</p>`}
     <h3 style="margin-top:34px">過去レースでの検証：勝ち馬につけていた確率（平均）</h3><div class="sc">${[['オッズだけ', t.ll.market], ['AIだけ', t.ll.model], ['両方まぜる', t.ll.blend]].map(([n, v]) => `<div><small>${n}</small><strong>${pct(g(v))}</strong></div>`).join('')}</div><p class="m">高いほど良い予想です。全頭を同じ確率にすると約${nk ? 9 : 10}%になります。（対数尤度の幾何平均）</p>
