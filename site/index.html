@@ -81,9 +81,16 @@ nav a[aria-current]{border-color:var(--red);color:var(--red)}
 @media(max-width:480px){.t{grid-template-columns:minmax(0,1fr) 48px 58px 76px 46px;gap:6px}.t input{width:76px}}
 .note{background:var(--soft);padding:16px 18px;margin-block:28px;max-width:none}.note p+p{margin-top:6px}
 main section{padding-bottom:40px}
+#ask{border:2px solid var(--line);border-radius:8px;padding:16px 18px;margin-top:22px}#ask h3{font-size:22px;font-weight:700}#askf{display:flex;gap:8px;margin-top:10px}#askq{flex:1;min-width:0;min-height:48px;font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--ink);border-radius:6px;padding:0 12px}#askf button{min-height:48px;background:var(--red);color:var(--on);border-color:var(--red);font-weight:700}
+#askx{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#askx button{min-height:38px;padding:2px 12px;font-size:14px;font-weight:400;border-color:var(--line)}
+.qa{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.qa .q{margin:0 0 8px auto;width:fit-content;max-width:90%;background:var(--sand);padding:5px 14px;border-radius:8px;overflow-wrap:anywhere}.qa .a p{max-width:none}.qa .v{font-weight:700}.qa .m{margin-top:6px}.qa .n{display:flex;flex-wrap:wrap;gap:4px 24px;margin-block:6px}.qa .n strong{font-size:20px;margin-left:6px}.qa ul{margin:6px 0 0;padding-left:1.2em;font-size:15px}.qa li .f{width:24px;height:24px;font-size:14px}
+.qa table{border-collapse:collapse;margin-top:8px}.qa :is(td,th){padding:5px 16px 5px 0;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);font-size:15px}.qa th{font-size:13px;font-weight:400;color:var(--mute)}.qa :is(td,th):first-child{text-align:left}.qa :is(td,th):last-child{padding-right:0}@media(max-width:560px){.qa td .f{width:22px;height:22px;font-size:13px}.qa td .bk{gap:2px}.qa :is(td,th){padding-right:10px;font-size:14px}}
 </style>
 <div class="in">
   <div id="mid" class="pk"></div><div id="pick"></div>
+  <div id="ask"><h3>買い目チェック</h3><p class="m">買い目か馬番を入れると、出る確率と割に合うオッズを答えます。ボックス、流し、馬名でも聞けます。</p>
+    <form id="askf"><input id="askq" type="text" autocomplete="off" enterkeyhint="send" aria-label="聞きたい買い目" placeholder="馬連 3-5 はどう？"><button>聞く</button></form>
+    <div id="askx"></div><div id="aska" aria-live="polite"></div></div>
   <div class="bar"><h3>1万回走らせた結果</h3>
     <label>計算のしかた<select id="how"><option value="sim">展開シミュレーション</option><option value="ai">AIの計算だけ</option><option value="mix">AI＋オッズ</option></select></label></div>
   <div class="set"><b>馬場とペースを自分で決める</b>
@@ -127,6 +134,7 @@ main section{padding-bottom:40px}
 </main>
 <script src="engine.js"></script>
 <script src="race.js"></script>
+<script src="ask.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
