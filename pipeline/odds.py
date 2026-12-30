@@ -53,6 +53,7 @@ def main():
     if not P: print('今日は南関の開催なし'); return
     end=min(max(P)+timedelta(minutes=6),now()+timedelta(minutes=335)); first=min(P)-timedelta(minutes=60); print('発走',min(P),'〜',max(P),'終了予定',end)
     bad=0
+    ran=now()<end
     while now()<end:
         if now()<first: time.sleep(min(600,max(5,(first-now()).total_seconds()))); continue
         t=time.time()
@@ -64,5 +65,5 @@ def main():
             bad+=1; print(now().strftime('%H:%M:%S'),'失敗',type(e).__name__,flush=True)
             if bad>=8: raise SystemExit('続けて失敗したので終了')
         time.sleep(max(125,WAIT*min(bad+1,4)-(time.time()-t)))
-    if end<max(P): open(os.path.join(os.environ.get('RUNNER_TEMP','/tmp'),'more'),'w').close() # まだレースが残っているので次の回へ
+    if ran: open(os.path.join(os.environ.get('RUNNER_TEMP','/tmp'),'more' if end<max(P) else 'done'),'w').close() # more=まだレースが残っている、done=今日の分は終わり
 main()

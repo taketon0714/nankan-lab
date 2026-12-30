@@ -27,6 +27,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - if: success()
-        run: if [ -f "$RUNNER_TEMP/more" ]; then gh workflow run odds.yml -R "$GITHUB_REPOSITORY" -f once=false; fi
+        run: |
+          if [ -f "$RUNNER_TEMP/more" ]; then gh workflow run odds.yml -R "$GITHUB_REPOSITORY" -f once=false; fi
+          # 全レースが終わったら、次の開催日の予想を先に作っておく（翌朝の自動更新が抜けたときの備え）
+          if [ -f "$RUNNER_TEMP/done" ]; then sleep 130; gh workflow run daily.yml -R "$GITHUB_REPOSITORY"; fi
         env:
           GH_TOKEN: ${{ github.token }}
