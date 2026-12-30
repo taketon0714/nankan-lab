@@ -55,7 +55,7 @@ import json
 P={}
 for f in fs:
     for r in rows(f,'payback'):
-        if r['競馬場'].strip() in N and r['単勝組番'].strip().isdigit():
+        if not r['競馬場'].startswith('帯広') and r['単勝組番'].strip().isdigit():
             k='%s-%s-%s|%s|%d'%(r['競走年月日'][:4],r['競走年月日'][4:6],r['競走年月日'][6:],r['競馬場'].strip(),int(r['レース番号']))
             try: P.setdefault(k,{})[int(r['単勝組番'])]=int(r['単勝払戻金（円）'].replace(',',''))
             except ValueError: pass
@@ -66,7 +66,7 @@ def yen(s):
     except ValueError: return None
 for f in fs:
     for r in rows(f,'payback'):
-        if r['競馬場'].strip() not in N: continue
+        if r['競馬場'].startswith('帯広'): continue
         k='%s-%s-%s|%s|%d'%(r['競走年月日'][:4],r['競走年月日'][4:6],r['競走年月日'][6:],r['競馬場'].strip(),int(r['レース番号']))
         for t,cs,m in (('u',['馬単組番1','馬単組番2'],'馬単払戻金（円）'),('t',[f'３連複組番馬番{j}' for j in (1,2,3)],'３連複払戻金（円）'),('x',[f'３連単組番馬番{j}' for j in (1,2,3)],'３連単払戻金（円）')):
             v=[yen(r[x]) for x in cs]; y=yen(r[m])

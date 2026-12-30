@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: 今の予想をそのまま使う
         if: inputs.site_only
-        run: curl -sS -f -m 60 -o site/data.json "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data.json?$(date +%s)"
+        run: for f in data horses; do curl -sS -f -m 60 -o site/$f.json "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/$f.json?$(date +%s)"; done
       - name: 前回までの公式データを使い回す
         if: ${{ !inputs.site_only }}
         uses: actions/cache/restore@v4

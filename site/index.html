@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>南関予想ラボ</title>
-<meta name="claude:search" content="南関東の地方競馬（大井・船橋・川崎・浦和）の毎日の予想ページ。公式の出馬表と過去の成績からAIが出した全レースの勝率と本命、1万回のレースシミュレーション、馬の能力一覧、過去データでの検証と予想の成績記録がある。砂のコースを馬が走るアニメーションつき。horse racing prediction, simulator, handicapping.">
+<meta name="claude:search" content="南関東の地方競馬（大井・船橋・川崎・浦和）と全国の地方競馬の毎日の予想ページ。公式の出馬表と過去の成績からAIが出した全レースの勝率と本命、1万回のレースシミュレーション、馬の能力一覧、過去データでの検証と予想の成績記録がある。砂のコースを馬が走るアニメーションつき。horse racing prediction, simulator, handicapping.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
@@ -50,7 +50,7 @@ nav a[aria-current]{border-color:var(--red);color:var(--red)}
 #res{min-height:30px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-weight:700}#res>span{display:inline-flex;gap:6px;align-items:center}
 </style>
 <div id="track"><div class="in">
-  <div class="pick"><select id="day" aria-label="開催日と競馬場"></select><select id="sortr" aria-label="レースの並べ方"><option value="no">レース順</option><option value="star">自信のある順</option></select><button class="go" id="run">1レース走らせる</button></div>
+  <div class="pick"><select id="date" aria-label="開催日"></select><select id="venue" aria-label="競馬場"></select><select id="sortr" aria-label="レースの並べ方"><option value="no">レース順</option><option value="star">自信のある順</option></select><button class="go" id="run">1レース走らせる</button></div>
   <div id="cards" role="group" aria-label="レースを選ぶ"></div><h2 id="title"></h2><p id="conf"></p><p class="m" id="cond"></p>
   <p id="live"></p><p id="done"></p>
   <svg id="oval" viewBox="0 0 1000 330" role="img" aria-label="コースを走る馬の模式図"></svg>
@@ -115,8 +115,8 @@ main section{padding-bottom:40px}
 .dt{padding:14px 4px 20px;border-bottom:1px solid var(--line);background:var(--soft)}.dt table{border-collapse:collapse;width:100%;margin-top:8px}.dt td,.dt th{padding:5px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}.dt th{font-size:14px;color:var(--mute);font-weight:500}.dt :is(td,th):first-child{text-align:left}
 @media(max-width:560px){.hr{grid-template-columns:30px minmax(0,1.2fr) minmax(0,1fr) 44px 40px;gap:8px}}
 </style>
-<div class="top"><h2>馬の能力</h2><p>南関で最近走った馬の平均が50です。距離・馬場・競馬場・騎手・斤量の影響を取り除いた強さです。帯は「だいたいこの範囲」の幅で、走った回数が少ない馬ほど広くなります。</p></div>
-<div class="sr"><input type="search" id="q" placeholder="馬名でさがす" aria-label="馬名でさがす"><select id="sort" aria-label="並べ方"><option value="ab">能力が高い順</option><option value="n">走った回数が多い順</option><option value="last">最近走った順</option></select></div>
+<div class="top"><h2>馬の能力</h2><p>南関で最近走った馬の平均が50です。どの競馬場の馬も同じものさしで比べられます。距離・馬場・競馬場・騎手・斤量の影響を取り除いた強さです。帯は「だいたいこの範囲」の幅で、走った回数が少ない馬ほど広くなります。</p></div>
+<div class="sr"><input type="search" id="q" placeholder="馬名でさがす" aria-label="馬名でさがす"><select id="hv" aria-label="競馬場"></select><select id="sort" aria-label="並べ方"><option value="ab">能力が高い順</option><option value="n">走った回数が多い順</option><option value="last">最近走った順</option></select></div>
 <div id="hl"></div><p style="margin-top:14px"><button id="more">もっと見る</button></p>
 </div></section>
 
