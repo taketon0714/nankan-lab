@@ -43,6 +43,7 @@ for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y
 const lv={r:{},t:''};for(const f of fs.existsSync('live')?fs.readdirSync('live'):[]){const j=read('live/'+f,{r:{},t:''});if(j.t.slice(0,10)!==today)continue;for(const k in j.r)lv.r[k]={...j.r[k],T:j.t}}
 const end=k=>{const r=out.find(x=>x.key===k);return r&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'9999'};
 for(const x of L.values())if((x.c||x.l)&&lv.r[x.k]&&lv.r[x.k].T.slice(11).replace(':','')>=end(x.k)){const o=lv.r[x.k];if(!o.s||!o.t)continue;
+  {const g=x.s.filter(([n])=>o.s[n]),t=g.reduce((a,y)=>a+y[1],0),E=S.value(g.map(y=>Math.max(y[1]/t,1e-4)),g.map(y=>y[0]),o);if(E)x.b.e=S.buys(E,!x.l).map(y=>({単勝:'s:',馬単:'u:',馬連:'q:'})[y.t]+y.k)} // 期待値で買う目
   if(x.l){const v=S.skew(o.s,o.x);x.b.v=Object.keys(v).filter(n=>S.cheap(v[n],o.s[n]));delete x.l;delete x.o2;delete x.r;continue} // 南関以外は、中穴狙いの過去の回収率が72%だったので出さない
   const {stage}=gp(x.k.split('|')[1]);let ai=x.s,c3=x.c;
   if(x.n.some(n=>!o.s[n])){const g=out.find(y=>y.key===x.k).runners.filter(h=>h.p&&o.s[h.num]),n=g.length;if(n<4)continue;const P1=S.prep(g.map((h,i)=>({s:h.s,e:h.e,g:i/(n-1)})),stage),U=K.rng(9),w=Array(n).fill(0),T=new Map();for(let i=0;i<10000;i++){const v=S.run(P1,stage,U,{}).f,t=v.map((_,j)=>j).sort((a,b)=>v[b]-v[a]);w[t[0]]++;const k=t[0]*10000+(t[1]+1)*100+t[2]+1;T.set(k,(T.get(k)||0)+1)}ai=g.map((h,i)=>[h.num,w[i]/10000]);c3=K.tickets({T,m:10000},g.map(h=>h.num)).三連複} // 取消が出たレースは、画面と同じく取消馬を抜いて走らせ直す
@@ -50,7 +51,7 @@ for(const x of L.values())if((x.c||x.l)&&lv.r[x.k]&&lv.r[x.k].T.slice(11).replac
 for(const x of L.values())if(!x.w&&pay[x.k])x.w=pay[x.k];
 // 推奨買い目の答え合わせ（取消・除外の馬を含む目は返還として100円に数える）
 const dn=new Map(done.map(r=>[r.key,new Set(r.runners.filter(h=>h.out).map(h=>h.num))]));
-for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.split('-').some(n=>o.has(+n))?100:t==='v'?pay[x.k]?.[k]||0:combo[x.k][t==='m'?'t':t]?.[k]||0),0)]]).filter(y=>!'mv'.includes(y[0])||y[1][0]))}
+for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.replace(/^.:/,'').split('-').some(n=>o.has(+n))?100:t==='v'?pay[x.k]?.[k]||0:t==='e'?(k[0]==='s'?pay[x.k]?.[k.slice(2)]:combo[x.k][k[0]]?.[k.slice(2)])||0:combo[x.k][t==='m'?'t':t]?.[k]||0),0)]]).filter(y=>!'mve'.includes(y[0])||y[1][0]))}
 const nl=[...L.values()].sort((a,b)=>a.k<b.k?-1:1),lastDay=done.at(-1).date;
 fs.writeFileSync('../site/log.json','['+nl.map(x=>JSON.stringify(x)).join(',\n')+']');
 fs.writeFileSync('../site/data.json',JSON.stringify({updated:stamp,today,last:lastDay,used:done.length,ab:NK.coef.ab,stage:NK.stage,o:{ab:OT.coef.ab,stage:OT.stage},vs:Object.fromEntries([...new Set(out.map(r=>r.venue))].map(v=>[v,gp(v).stage])),trend,trained:NK.coef.trained,races:out}));

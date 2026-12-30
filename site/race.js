@@ -27,5 +27,18 @@
   function skew(s,x){if(!s||!x)return{};const N=Object.keys(s),n=N.length,K=Object.keys(x);if(n<5||K.length<.7*n*(n-1)*(n-2))return{};const t=N.reduce((a,k)=>a+1/s[k],0),m={};let q=0;for(const k of K){const a=k.split('-')[0];if(!(a in s))continue;m[a]=(m[a]||0)+1/x[k];q+=1/x[k]}
     return Object.fromEntries(N.map(k=>[k,(m[k]||0)/q/(1/s[k]/t)]))}
   const cheap=(v,o)=>v>=1.15&&o<30,dear=v=>v<.8;
-  root.RaceSim={skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // 期待値：AIの勝率・三連単の売れ方・その券種のオッズを混ぜて確率を出す（重みは2026年3〜12月の全国11,745レースから。並びは logAI, log三連単, log(1/オッズ), その2乗/10, log三連単の2乗/10）
+  // w:勝率 nums:馬番 l:オッズ{s,q,u,t,x} → {券種:{組番:{p,o,ev}}}。三連単が7割以上売れていて、全馬の単勝があるときだけ
+  const VB={単勝:['s',[.0611,.7082,.2082,.0817,-.2865]],馬連:['q',[.0982,.5411,.3618,.2411,-.3409]],馬単:['u',[.092,.6183,.2929,.1523,-.2313]],三連複:['t',[.0716,.3046,.6327,.5297,-.567]]};
+  function value(w,nums,l){const n=nums.length;if(!l||!l.x||!l.s||n<5||nums.some(k=>!(l.s[k]>=1))||Object.keys(l.x).length<.7*n*(n-1)*(n-2))return null;
+    const v=w.map(x=>x**.85),V=v.reduce((a,b)=>a+b,0),A={s:{},q:{},u:{},t:{}},B={s:{},q:{},u:{},t:{}},ad=(o,k,p)=>{o[k]=(o[k]||0)+p},so=a=>a.sort((x,y)=>x-y).join('-');let X=0;
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const p=w[a]*v[b]/(V-v[a])*v[c]/(V-v[a]-v[b]),x=nums[a],y=nums[b],z=nums[c],o=l.x[`${x}-${y}-${z}`],i=o>=1?1/o:1e-5,kq=so([x,y]),kt=so([x,y,z]);X+=i;for(const[M,g]of[[A,p],[B,i]]){ad(M.s,x,g);ad(M.u,`${x}-${y}`,g);ad(M.q,kq,g);ad(M.t,kt,g)}}
+    const out={};for(const nm in VB){const[t,c]=VB[nm],K=Object.keys(l[t]||{}).filter(k=>A[t][k]>0&&l[t][k]>=1);if(K.length<3)continue;
+      const u=K.map(k=>{const a=Math.log(Math.max(A[t][k],1e-7)),x=Math.log(Math.max(B[t][k]/X,1e-7)),o=-Math.log(l[t][k]);return c[0]*a+c[1]*x+c[2]*o+c[3]*o*o/10+c[4]*x*x/10}),m=Math.max(...u),e=u.map(x=>Math.exp(x-m)),S=e.reduce((a,b)=>a+b,0);
+      out[nm]=Object.fromEntries(K.map((k,i)=>[k,{p:e[i]/S,o:l[t][k],ev:e[i]/S*l[t][k]}]))}
+    return out}
+  // 期待値で買う目：期待値0.9以上を点数の上限なしで全部。それより高いオッズは期待値の数字が当てにならなかったので出さない。三連複は回収率76%、南関の馬連は未検証なので対象外
+  const VMAX={単勝:40,馬単:15,馬連:15};
+  const buys=(E,nk)=>E?Object.keys(VMAX).filter(t=>E[t]&&!(nk&&t==='馬連')).flatMap(t=>Object.entries(E[t]).filter(([,x])=>x.ev>=.9&&x.o<VMAX[t]).map(([k,x])=>({t,k,...x}))).sort((a,b)=>b.ev-a.ev):[];
+  root.RaceSim={value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
