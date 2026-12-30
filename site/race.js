@@ -17,11 +17,11 @@
   function bias(R,C){const m=C.rf.reduce((x,y)=>x+y,0)/C.rf.length,v=C.rf.reduce((x,y)=>x+(y-m)**2,0)/C.rf.length/(C.lam||.7)**2;let a=v/C.uf**2,b=0,c=v/C.ug**2,d=0;
     for(const r of R){const s=dm(r.s),g=dm(r.g),p1=dm(r.p1),p4=dm(r.p4),y=dm(r.y);for(let i=0;i<s.length;i++){const e=y[i]-(C.c[0]*s[i]+C.c[1]*p4[i]+C.c[2]*p1[i]);a+=p1[i]**2;b-=p1[i]*e;c+=g[i]**2;d-=g[i]*e}}
     return{front:b/a/C.uf,inn:d/c/C.ug,n:R.length}}
-  // 中穴狙い：三連複15〜100倍・AIの確率4%以上で、オッズより高く評価した馬（3番人気以下）を含む目を、割安な順に最大3点
+  // 中穴狙い：三連複15〜100倍・AIの確率4%以上で、オッズより高く評価した馬（3番人気以下）を含む目を、割安な順に全部
   // H: [{num, ai:AIの勝率, odds:単勝, bad:買われすぎの印が2つ以上}], T: [[組番, 確率]], O: {組番: オッズ}
   function mid(H,T,O){if(!O||H.some(h=>!(h.odds>=1)))return null;const t=H.reduce((s,h)=>s+1/h.odds,0),ord=[...H].sort((a,b)=>a.odds-b.odds),und=new Map(),bad=new Set(H.filter(h=>h.bad).map(h=>h.num)),live=new Set(H.map(h=>h.num));
     ord.forEach((h,i)=>{const mk=1/h.odds/t;if(i>=2&&h.ai>=.05&&h.ai/mk>=1.3&&!h.bad)und.set(h.num,{ai:h.ai,mk})});
-    const c=T.map(([k,p])=>({k,p,o:O[k],n:k.split('-').map(Number)})).filter(x=>x.o>=15&&x.o<100&&x.p>=.04&&x.p*x.o>=1&&x.n.every(n=>live.has(n)&&!bad.has(n))&&x.n.some(n=>und.has(n))).sort((a,b)=>b.p*b.o-a.p*a.o).slice(0,3);
+    const c=T.map(([k,p])=>({k,p,o:O[k],n:k.split('-').map(Number)})).filter(x=>x.o>=15&&x.o<100&&x.p>=.04&&x.p*x.o>=1&&x.n.every(n=>live.has(n)&&!bad.has(n))&&x.n.some(n=>und.has(n))).sort((a,b)=>b.p*b.o-a.p*a.o); // 点数の上限はなし。確率4%未満の目は回収率が70〜80%台に落ちるので、そこで切る
     return{c,und:[...und].filter(([n])=>c.some(x=>x.n.includes(n))).map(([num,v])=>({num,...v}))}}
   root.RaceSim={mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);

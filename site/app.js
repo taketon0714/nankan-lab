@@ -157,7 +157,7 @@
   function drawMid(auto) {
     const { r, L, dev, odds } = cur, l = liveOf(r), T3 = auto && r.c ? r.c : K.tickets({ T: dev.T, m: dev.m }, L.map(h => h.num)).三連複;
     const m = cur.hand ? null : S.mid(L.map((h, i) => ({ num: h.num, ai: auto ? h.ps : dev.win[i], odds: odds[i], bad: (h.ov || []).length >= 2 })), T3, l?.t), by = n => L.find(h => h.num === n);
-    const past = '<p class="m">過去（2026年3〜12月・1,674レース）：的中 6%（16レースに1回）・平均31倍・回収率 101%。運のぶれの幅は82〜123%で、条件を選んだあとの数字なので、実際はこれより低いと見てください。最長で79レース続けて外れています。</p>';
+    const past = '<p class="m">AIの確率が4%以上の目だけを、点数の上限なしで出しています（4%未満は過去の回収率が低いので切っています）。過去（2026年3〜12月・1,674レース、1レース平均2.3点）：的中 7%（14レースに1回）・平均30倍・回収率 97%。運のぶれの幅は79〜117%で、条件を選んだあとの数字なので、実際はこれより低いと見てください。最長で79レース続けて外れています。</p>';
     $('mid').innerHTML = '<h3>中穴狙い</h3>' + (!m ? '<p class="m">オッズがそろうと、過小評価の馬を含む三連複をここに出します。</p>' : !m.c.length ? '<p>このレースは該当なしです。オッズが動くと変わります。</p>' : `<p class="cut"><b>過小評価の馬</b> ${m.und.map(u => `<span class="bk">${cap(by(u.num))}<small>${esc(by(u.num).horse)}（勝率 AI ${pct(u.ai, 0)}・オッズ ${pct(u.mk, 0)}）</small></span>`).join('')}</p><div class="bt main"><b>三連複</b><div>${m.c.map(x => `<span class="bk">${x.n.map(n => cap(by(n))).join('<i>-</i>')}<small>${x.o}倍</small></span>`).join('')}</div><small>各100円で${m.c.length}点</small></div>`) + (m ? past : '');
   }
   function drawPick() {
@@ -245,7 +245,7 @@
   /* ---------- 検証 ---------- */
   function bets() {
     const R = log.filter(r => r.r), row = (nm, t, S) => { const n = S.reduce((s, r) => s + r.r[t][0], 0), g = S.reduce((s, r) => s + r.r[t][1], 0), h = S.filter(r => r.r[t][1] > 0).length; return `<tr><td>${nm}</td><td>${S.length}</td><td>${S.length ? pct(h / S.length, 0) : '–'}</td><td>${n ? (g - n >= 0 ? '+' : '−') + Math.abs(g - n).toLocaleString() + '円' : '–'}</td><td><b>${n ? pct(g / n, 0) : '–'}</b></td></tr>`; }, H = R.filter(r => r.s[0][1] >= 0.45);
-    return `<div class="scroll"><table class="lg"><thead><tr><th>買い方（1点100円）</th><th>レース</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>${row('中穴狙い（三連複・最大3点）', 'm', log.filter(r => r.r?.m))}${row('本線：★4以上の三連複1点', 't', H)}${row('三連複1点（全レース）', 't', R)}${row('馬単1点（全レース）', 'u', R)}${row('三連単3点（全レース）', 'x', R)}</tbody></table></div><p class="m">発走前に記録した買い目だけを、翌朝に自動で答え合わせします。「中穴狙い」は、朝の予想と締め切り時のオッズから決めた目で数えます。過去33か月の検証では、本線の回収率は91%でした。${R.length < 300 ? 'レース数が少ないうちは、運で大きくぶれます。' : ''}</p>`;
+    return `<div class="scroll"><table class="lg"><thead><tr><th>買い方（1点100円）</th><th>レース</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>${row('中穴狙い（三連複・条件に合う目を全部）', 'm', log.filter(r => r.r?.m))}${row('本線：★4以上の三連複1点', 't', H)}${row('三連複1点（全レース）', 't', R)}${row('馬単1点（全レース）', 'u', R)}${row('三連単3点（全レース）', 'x', R)}</tbody></table></div><p class="m">発走前に記録した買い目だけを、翌朝に自動で答え合わせします。「中穴狙い」は、朝の予想と締め切り時のオッズから決めた目で数えます。過去33か月の検証では、本線の回収率は91%でした。${R.length < 300 ? 'レース数が少ないうちは、運で大きくぶれます。' : ''}</p>`;
   }
   function drawTest() {
     const t = test, g = v => Math.exp(-v), x = v => Math.min(100, Math.max(0, v / 1.5 * 100)), best = t.ll.blend < t.ll.market && t.gain > 2 * t.se;

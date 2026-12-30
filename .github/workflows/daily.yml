@@ -5,6 +5,11 @@ on:
     - cron: '17,47 23 * * *'
     - cron: '17 22,0 * * *'
   workflow_dispatch:
+    inputs:
+      site_only:
+        description: 予想は作り直さず、画面だけ差し替える
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -21,23 +26,29 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: 今の予想をそのまま使う
+        if: inputs.site_only
+        run: curl -sS -f -m 60 -o site/data.json "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data.json?$(date +%s)"
       - name: 前回までの公式データを使い回す
+        if: ${{ !inputs.site_only }}
         uses: actions/cache/restore@v4
         with:
           path: pipeline/zip
           key: nar-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: nar-
       - name: 公式データを取って予想する
+        if: ${{ !inputs.site_only }}
         run: |
           bash pipeline/run.sh
           { echo '```'; cat pipeline/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: 公式データを保存
-        if: always()
+        if: ${{ always() && !inputs.site_only }}
         uses: actions/cache/save@v4
         with:
           path: pipeline/zip
           key: nar-${{ github.run_id }}-${{ github.run_attempt }}
       - name: 予想の記録を残す
+        if: ${{ !inputs.site_only }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
