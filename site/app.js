@@ -166,7 +166,7 @@
     const one = (t, k, sep) => { const o = l?.[t]?.[k]; return `<span class="bk">${k.split('-').map(x => cap(gate(x) || { num: x })).join(`<i>${sep}</i>`)}${o ? `<small>${o}倍</small>` : ''}</span>`; };
     const row = (name, t, sep, main) => `<div class="bt${main ? ' main' : ''}"><b>${name}${main ? '<em>本線</em>' : ''}</b><div>${pk[t].map(([k]) => one(t, k, sep)).join('')}</div><small>★${n}の過去：的中 ${pct(s[name][0], 0)}・回収率 ${pct(s[name][1], 0)}</small></div>`;
     const go = n >= 4, hot = Object.entries(cur.ev).flatMap(([t, e]) => Object.entries(e).filter(x => x[1].ev >= 1).map(([k, x]) => [t, k, x])).sort((a, b) => b[2].ev - a[2].ev);
-    drawMid(auto);
+    drawMid(auto && L.length === r.runners.filter(h => h.p).length); // 取消が出たら、抜いて走らせ直した確率を使う
     $('pick').innerHTML = `<h3>${go ? '推奨買い目' : n === 3 ? '買うなら、この目' : '見送り推奨'}</h3><p class="m">${go ? '本線は、自信のあるレースで一番減りにくかった三連複1点です。' : n === 3 ? '自信はふつうです。推奨というほどではありません。' : `★${n}は当たりにくいレースです。買うなら次の目ですが、無理に買わないのが一番減りません。`}${auto ? '' : '（馬場や出走馬を変えたときの買い目です。成績の記録には入りません）'}</p>${bad.size ? `<p class="cut"><b>買われすぎで外した馬</b> ${L.filter(h => bad.has(h.num)).map(h => `<span class="bk">${cap(h)}<small>${esc(h.horse)}（${h.ov.map(esc).join('・')}）</small></span>`).join('')}</p>` : ''}${row('三連複', 't', '-', go)}${row('馬単', 'u', '→')}${row('三連単', 'x', '→')}${hot.length ? `<div class="bt"><b>期待値1以上</b><div>${hot.slice(0, 6).map(([t, k, x]) => `<span class="bk"><small>${t}</small> <strong>${k.replace(/-/g, /単/.test(t) ? '→' : '-')}</strong><small>${x.o}倍・期待値${x.ev.toFixed(2)}</small></span>`).join('')}</div><small>補正後の数字。${hot.length > 6 ? `ほか${hot.length - 6}点。` : ''}勝てる証拠はまだありません</small></div>` : ''}`;
   }
   function drawTickets() {
