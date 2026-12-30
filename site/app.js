@@ -45,8 +45,17 @@
   }
   const setting = k => st[k] === 'auto' ? cur0?.[k] ?? 0 : +st[k]; let cur0 = null;
   const winOdds = (r, h) => { const o = st.odds[r.key] || {}; return h.num in o ? o[h.num] : liveOf(r)?.s?.[h.num] ?? h.odds; };
+  // 発走までの分数（日本時間）と、10分ほど前の単勝オッズ
+  const toPost = r => { const c = clock(r.post); return c ? Math.ceil((Date.parse(`${r.date}T${c.padStart(5, '0')}:00+09:00`) - Date.now()) / 6e4) : 0; };
+  const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
+  function moved(r, h) {
+    const a = live?.h?.[r.key]; if (!a?.length) return ''; const z = a[a.length - 1], b = a.filter(x => mins(z[0]) - mins(x[0]) >= 10).pop() || a[0], gap = mins(z[0]) - mins(b[0]), o = b[1][h.num], n = z[1][h.num];
+    if (!o || !n || gap < 2 || (st.odds[r.key] || {})[h.num] !== undefined) return ''; const q = n / o, c = q <= 0.85 ? 'dn' : q >= 1.18 ? 'up' : '';
+    return `<small class="mv ${c}">${gap}分前 ${(+o).toFixed(1)}${c === 'dn' ? '<br>買われている' : c === 'up' ? '<br>人気が下降' : ''}</small>`;
+  }
   function drawStamp(err) {
-    const r = cur?.r, l = r && liveOf(r); $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　3分ごとに自動で読み直します` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : 'このレースのオッズはまだ発売前か、取得前です';
+    const r = cur?.r, l = r && liveOf(r), left = l ? toPost(r) : 0, w = !l ? '' : left > 0 ? `発走まで約${left < 60 ? left + '分' : Math.floor(left / 60) + '時間' + left % 60 + '分'}` : live.t.slice(11) >= clock(r.post).padStart(5, '0') ? '締め切り後のオッズ' : '発走時刻を過ぎました';
+    $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　${w}　約2分ごとに更新` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : 'このレースのオッズはまだ発売前か、取得前です';
     $('live').className = l ? 'on' : '';
     const f = r && live?.d?.[r.key]?.f, z = f && Object.entries(f).sort((x, y) => x[1][0] - y[1][0]).slice(0, 3); $('done').innerHTML = z?.length ? `<b>結果</b> ${z.map(([n, v]) => `<span class="bk">${v[0]}着 ${cap(r.runners.find(h => h.num === +n) || { num: n })}</span>`).join(' ')}` : '';
   }
@@ -139,7 +148,7 @@
       return `<div class="r${on ? '' : ' gone'}">${cap(h)}<div><b>${esc(h.horse)}</b><small>${esc(h.jockey)}${h.weight ? ' ' + h.weight + 'kg' : ''}</small>${h.ov?.length ? `<span class="ovr${h.ov.length > 1 ? ' x2' : ''}">${h.ov.length > 1 ? '買われすぎ危険' : '買われすぎ注意'}：${h.ov.map(esc).join('・')}</span>` : ''}</div>
       <div class="ab">${h.p ? (h.seen ? `<small class="mo">能力 </small>${h.a.toFixed(0)} <small>±${h.as.toFixed(0)}</small>` : '<small>成績データなし</small>') : ''}</div>
       <div class="p">${on ? `<i style="width:${p[i] / mx * 64}%"></i><strong>${pct(p[i])}</strong>` : gone(r, h) ? '取消（オッズなし）' : '除外'}</div><div class="t3">${on ? `<small class="mo">3着以内 </small>${pct(top3[i], 0)}` : ''}</div><div class="ld">${on ? `<small class="mo">先頭 </small>${pct(dev.lead[i], 0)}` : ''}</div>
-      <div class="od"><input type="number" id="o${h.num}" data-n="${h.num}" min="1" step="0.1" inputmode="decimal" value="${o ?? ''}" aria-label="${h.num}番の単勝オッズ"></div>
+      <div class="od"><input type="number" id="o${h.num}" data-n="${h.num}" min="1" step="0.1" inputmode="decimal" value="${o ?? ''}" aria-label="${h.num}番の単勝オッズ">${on ? moved(r, h) : ''}</div>
       <div class="ev">${on && cur.fair ? (cur.fair[i] * o).toFixed(2) : '–'}</div><div class="out"><input type="checkbox" id="x${h.num}" data-x="${h.num}" ${on ? '' : 'checked'} aria-label="${h.num}番を除外"></div>${on ? `<details class="read" data-d="${h.num}" ${(st.see[r.key + h.num] ?? ord.indexOf(h) < 3) ? 'open' : ''}><summary>${lastRun(h)}</summary>${reasons(h)}</details>` : ''}</div>`;
     }).join('') + (st.how === 'mix' && !cur.full ? '<p class="m" style="padding-top:8px">全頭のオッズがまだないので、AIの計算だけの勝率です。全頭ぶん入れると混ざります。</p>' : '');
     if (foc && /^[ox]\d+$/.test(foc)) $(foc)?.focus();
@@ -289,7 +298,7 @@
     if (!D.races.length) { $('title').textContent = '今日は南関の開催がありません'; $('cond').textContent = '次の出馬表が出ると、ここに予想が並びます。'; for (const i of ['day', 'run', 'oval', 'sortr']) $(i).style.display = 'none'; document.querySelector('#v-race > .in').hidden = true; return; }
     $('day').innerHTML = [...new Map(D.races.map(r => [group(r), r])).values()].map(r => `<option value="${esc(group(r))}">${jd(r.date)}（${wd(r.date)}）${esc(r.venue)}</option>`).join('');
     pickRace(D.races.find(r => r.key === st.key) || next(D.races));
-    loadLive(); setInterval(() => { if (!document.hidden) loadLive(); }, 180e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) loadLive(); });
+    loadLive(); setInterval(() => { if (!document.hidden) loadLive(); }, 100e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) loadLive(); });
   };
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => ({ view: st.view, key: st.key, kind: st.kind, how: st.how, odds: st.odds, out: st.out, tk: st.tk, pace: st.pace, front: st.front, inn: st.inn }));
