@@ -10,5 +10,7 @@ for i in $(seq 14 -1 0); do
 done
 get zip/daily_race.zip "$B/RaceDataDownload?type=daily"; sleep 12
 get zip/daily_odds.zip "$B/OddsDataDownload?type=daily" || rm -f zip/daily_odds.zip*
+# 締め切り時のオッズ（自分で貯めたもの。中穴狙いの答え合わせに使う）
+curl -sS -f -m 60 -o live.json "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-taketon0714/nankan-lab}/live/odds.json?$(date +%s)" || rm -f live.json
 python3 -I convert.py zip all.csv all
 node --max-old-space-size=4000 predict.js
