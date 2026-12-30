@@ -55,7 +55,7 @@
   }
   function drawStamp(err) {
     const r = cur?.r, l = r && liveOf(r), left = l ? toPost(r) : 0, w = !l ? '' : left > 0 ? `発走まで約${left < 60 ? left + '分' : Math.floor(left / 60) + '時間' + left % 60 + '分'}` : live.t.slice(11) >= clock(r.post).padStart(5, '0') ? '締め切り後のオッズ' : '発走時刻を過ぎました';
-    $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　${w}　約2分ごとに更新` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : 'このレースのオッズはまだ発売前か、取得前です';
+    $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　${w}　約2分ごとに更新` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : (r.key.slice(0, 10) > new Date(Date.now() + 324e5).toISOString().slice(0, 10) ? '前日発売のオッズは公式の配布データに入らないため、レース当日の最初の発走の約1時間前から出ます。それまでは、単勝の欄に自分で入れると期待値が出ます。' : 'このレースのオッズはまだ発売前か、取得前です');
     $('live').className = l ? 'on' : '';
     const f = r && live?.d?.[r.key]?.f, z = f && Object.entries(f).sort((x, y) => x[1][0] - y[1][0]).slice(0, 3); $('done').innerHTML = z?.length ? `<b>結果</b> ${z.map(([n, v]) => `<span class="bk">${v[0]}着 ${cap(r.runners.find(h => h.num === +n) || { num: n })}</span>`).join(' ')}` : '';
   }
