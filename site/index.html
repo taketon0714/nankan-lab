@@ -24,6 +24,7 @@ button.go{background:var(--red);border-color:var(--red);color:var(--on)}button:d
 .f{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:5px;font-weight:900;border:1px solid #0004;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .mv{display:block;text-align:right;line-height:1.35;color:var(--mute);margin-top:2px}.mv.dn{color:var(--red);font-weight:700}
+.sk{display:table;font-size:13px;font-weight:700;border-radius:4px;padding:1px 8px;margin-top:4px}.sk.lo{background:light-dark(#e2efe0,#22382a);color:light-dark(#1d5b2b,#a6dcb0)}.sk.hi{background:var(--soft);color:var(--mute)}#skew:not(:empty){border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin-top:12px}#skew .say{color:var(--red);font-weight:700}
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@ main section{padding-bottom:40px}
     <label>前と後ろ<select id="front"><option value="auto">今日の結果に合わせる</option><option value="2">かなり前残り</option><option value="1">やや前残り</option><option value="0">ふつう</option><option value="-1">やや差し有利</option><option value="-2">かなり差し有利</option></select></label>
     <label>内と外<select id="inn"><option value="auto">今日の結果に合わせる</option><option value="2">かなり内有利</option><option value="1">やや内有利</option><option value="0">ふつう</option><option value="-1">やや外有利</option><option value="-2">かなり外有利</option></select></label></div>
   <div id="flow"></div><div id="today"></div><div id="trend"></div>
-  <div id="list"></div>
+  <div id="skew"></div><div id="list"></div>
   <div style="padding-top:32px"><h3>買い目ごとに出た割合</h3><p class="m">オッズは開催中、自動で入ります。「損益分岐」は、確率の見積もりが正しいときに元が取れるオッズです。</p></div>
   <div id="look"></div><div class="tabs scroll" id="kinds"></div><label class="ts">並べ方<select id="tsort"><option value="p">確率の高い順</option><option value="ev">期待値の高い順</option></select></label><div id="tick"></div><p style="margin-top:12px"><button id="tmore">もっと見る</button></p><p class="m" id="tnote" style="margin-top:8px"></p>
   <div class="note"><p><b>期待値が1を超えても、買い推奨ではありません。</b><span id="warn"></span></p><p>「×1.4」のような数字は、そのレースの平均的な馬と比べて、勝ちやすさが何倍に評価されたかです。</p><p>中央競馬から来た馬と初出走の馬は成績データがないため、見積もりが粗くなります。</p></div>

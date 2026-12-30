@@ -23,5 +23,9 @@
     ord.forEach((h,i)=>{const mk=1/h.odds/t;if(i>=2&&h.ai>=.05&&h.ai/mk>=1.3&&!h.bad)und.set(h.num,{ai:h.ai,mk})});
     const c=T.map(([k,p])=>({k,p,o:O[k],n:k.split('-').map(Number)})).filter(x=>x.o>=15&&x.o<100&&x.p>=.04&&x.p*x.o>=1&&x.n.every(n=>live.has(n)&&!bad.has(n))&&x.n.some(n=>und.has(n))).sort((a,b)=>b.p*b.o-a.p*a.o); // 点数の上限はなし。確率4%未満の目は回収率が70〜80%台に落ちるので、そこで切る
     return{c,und:[...und].filter(([n])=>c.some(x=>x.n.includes(n))).map(([num,v])=>({num,...v}))}}
-  root.RaceSim={mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // 単勝と三連単のずれ：三連単オッズが見込む勝率 ÷ 単勝オッズが見込む勝率。1より大きいほど単勝が割安
+  function skew(s,x){if(!s||!x)return{};const N=Object.keys(s),n=N.length,K=Object.keys(x);if(n<5||K.length<.7*n*(n-1)*(n-2))return{};const t=N.reduce((a,k)=>a+1/s[k],0),m={};let q=0;for(const k of K){const a=k.split('-')[0];if(!(a in s))continue;m[a]=(m[a]||0)+1/x[k];q+=1/x[k]}
+    return Object.fromEntries(N.map(k=>[k,(m[k]||0)/q/(1/s[k]/t)]))}
+  const cheap=(v,o)=>v>=1.15&&o<30,dear=v=>v<.8;
+  root.RaceSim={skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);

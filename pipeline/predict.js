@@ -41,11 +41,11 @@ for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y
 const lv=read('live.json',{r:{},t:''}),end=k=>{const r=out.find(x=>x.key===k);return r&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'9999'};
 for(const x of L.values())if(x.c&&!x.b.m&&lv.t.slice(0,10)===x.k.slice(0,10)&&lv.t.slice(11).replace(':','')>=end(x.k)){const o=lv.r[x.k];if(!o||!o.s||!o.t)continue;let ai=x.s,c3=x.c;
   if(x.n.some(n=>!o.s[n])){const g=out.find(y=>y.key===x.k).runners.filter(h=>h.p&&o.s[h.num]),n=g.length;if(n<4)continue;const P1=S.prep(g.map((h,i)=>({s:h.s,e:h.e,g:i/(n-1)})),stage),U=K.rng(9),w=Array(n).fill(0),T=new Map();for(let i=0;i<10000;i++){const v=S.run(P1,stage,U,{}).f,t=v.map((_,j)=>j).sort((a,b)=>v[b]-v[a]);w[t[0]]++;const k=t[0]*10000+(t[1]+1)*100+t[2]+1;T.set(k,(T.get(k)||0)+1)}ai=g.map((h,i)=>[h.num,w[i]/10000]);c3=K.tickets({T,m:10000},g.map(h=>h.num)).三連複} // 取消が出たレースは、画面と同じく取消馬を抜いて走らせ直す
-  const m=S.mid(ai.filter(([n])=>o.s[n]).map(([n,p])=>({num:n,ai:p,odds:o.s[n],bad:x.o2.includes(n)})),c3,o.t);if(m){x.b.m=m.c.map(y=>y.k);delete x.c;delete x.o2;delete x.r}}
+  const m=S.mid(ai.filter(([n])=>o.s[n]).map(([n,p])=>({num:n,ai:p,odds:o.s[n],bad:x.o2.includes(n)})),c3,o.t);const v=S.skew(o.s,o.x);x.b.v=Object.keys(v).filter(n=>S.cheap(v[n],o.s[n]));if(m){x.b.m=m.c.map(y=>y.k);delete x.c;delete x.o2;delete x.r}}
 for(const x of L.values())if(!x.w&&pay[x.k])x.w=pay[x.k];
 // 推奨買い目の答え合わせ（取消・除外の馬を含む目は返還として100円に数える）
 const dn=new Map(done.map(r=>[r.key,new Set(r.runners.filter(h=>h.out).map(h=>h.num))]));
-for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.split('-').some(n=>o.has(+n))?100:combo[x.k][t==='m'?'t':t]?.[k]||0),0)]]).filter(y=>y[0]!=='m'||y[1][0]))}
+for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.split('-').some(n=>o.has(+n))?100:t==='v'?pay[x.k]?.[k]||0:combo[x.k][t==='m'?'t':t]?.[k]||0),0)]]).filter(y=>!'mv'.includes(y[0])||y[1][0]))}
 const nl=[...L.values()].sort((a,b)=>a.k<b.k?-1:1),lastDay=done.at(-1).date;
 fs.writeFileSync('../site/log.json','['+nl.map(x=>JSON.stringify(x)).join(',\n')+']');
 fs.writeFileSync('../site/data.json',JSON.stringify({updated:stamp,today,last:lastDay,used:done.length,ab:coef.ab,stage,trend,trained:coef.trained,races:out,horses}));

@@ -140,12 +140,19 @@
   }
   const reasons = h => { const m = x => Math.exp(x); return `<div class="why">${(h.why || []).map(([k, v]) => `<span class="${v > 0 ? 'up' : 'dn'}">${esc(k)} <b>×${m(v).toFixed(1)}</b></span>`).join('') || '<small>目立った強みも弱みもありません</small>'}</div>`; };
   const lastRun = h => h.last ? `<b>前走</b> ${esc(h.last.d)} ${h.last.f ? `${+h.last.f}着/${+h.last.n}頭` : ''}${h.last.p ? `（${+h.last.p}番人気）` : ''}${h.last.z ? '・' + esc(h.last.z) : ''}　<span class="${h.last.j > 0 ? 'good' : h.last.j < 0 ? 'bad' : ''}">${esc(h.last.t)}</span>` : '<b>前走</b> 地方競馬での成績なし';
+  const r0 = () => cur.r;
+  function drawSkew() {
+    const l = liveOf(cur.r), sk = S.skew(l?.s, l?.x), on = Object.keys(sk).length, f = on && Object.keys(l.s).sort((a, b) => l.s[a] - l.s[b])[0], left = on ? toPost(cur.r) : 0;
+    $('skew').innerHTML = !on ? '' : `<p><b>単勝と三連単のずれ</b>　${sk[f] < 0.85 ? `<span class="say">1番人気の${+f}番は、三連単ではそれほど買われていません（×${sk[f].toFixed(2)}）</span>` : ''}</p><small>三連単のオッズのほうが勝ち馬を正確に当てているので、それと比べて単勝が割安か割高かを、馬名の下に出しています。過去の単勝の回収率（地方全場11,320レース・締め切り時のオッズ）：割安（×1.15以上・30倍未満）95%、割高（×0.8未満）48%。割安でも100%には届いていません。${left > 30 ? 'まだ発走まで時間があるので、大きく変わります。' : ''}</small>`;
+  }
   function drawList() {
+    drawSkew();
+    const lv = liveOf(r0()), sk = S.skew(lv?.s, lv?.x), tag = h => { const v = sk[h.num], o = lv?.s?.[h.num]; return v === undefined ? '' : S.cheap(v, o) ? `<span class="sk lo">単勝が割安 ×${v.toFixed(2)}</span>` : S.dear(v) ? `<span class="sk hi">単勝が割高 ×${v.toFixed(2)}</span>` : ''; };
     const { r, L, odds, p, top3, dev } = cur, live = new Map(L.map((h, i) => [h.num, i])), mx = Math.max(...p), foc = document.activeElement?.id;
     const ord = [...r.runners].sort((a, b) => (p[live.get(b.num)] ?? -1) - (p[live.get(a.num)] ?? -1));
     $('list').innerHTML = `<div class="r h"><span>馬番</span><span>馬名</span><span>能力</span><span>1着になる確率</span><span>3着以内</span><span>最初に先頭</span><span>単勝オッズ</span><span class="ev" style="font:inherit">期待値</span><span>除外</span></div>` + ord.map(h => {
       const i = live.get(h.num), on = i !== undefined, o = on ? odds[i] : winOdds(r, h);
-      return `<div class="r${on ? '' : ' gone'}">${cap(h)}<div><b>${esc(h.horse)}</b><small>${esc(h.jockey)}${h.weight ? ' ' + h.weight + 'kg' : ''}</small>${h.ov?.length ? `<span class="ovr${h.ov.length > 1 ? ' x2' : ''}">${h.ov.length > 1 ? '買われすぎ危険' : '買われすぎ注意'}：${h.ov.map(esc).join('・')}</span>` : ''}</div>
+      return `<div class="r${on ? '' : ' gone'}">${cap(h)}<div><b>${esc(h.horse)}</b><small>${esc(h.jockey)}${h.weight ? ' ' + h.weight + 'kg' : ''}</small>${h.ov?.length ? `<span class="ovr${h.ov.length > 1 ? ' x2' : ''}">${h.ov.length > 1 ? '買われすぎ危険' : '買われすぎ注意'}：${h.ov.map(esc).join('・')}</span>` : ''}${on ? tag(h) : ''}</div>
       <div class="ab">${h.p ? (h.seen ? `<small class="mo">能力 </small>${h.a.toFixed(0)} <small>±${h.as.toFixed(0)}</small>` : '<small>成績データなし</small>') : ''}</div>
       <div class="p">${on ? `<i style="width:${p[i] / mx * 64}%"></i><strong>${pct(p[i])}</strong>` : gone(r, h) ? '取消（オッズなし）' : '除外'}</div><div class="t3">${on ? `<small class="mo">3着以内 </small>${pct(top3[i], 0)}` : ''}</div><div class="ld">${on ? `<small class="mo">先頭 </small>${pct(dev.lead[i], 0)}` : ''}</div>
       <div class="od"><input type="number" id="o${h.num}" data-n="${h.num}" min="1" step="0.1" inputmode="decimal" value="${o ?? ''}" aria-label="${h.num}番の単勝オッズ">${on ? moved(r, h) : ''}</div>
@@ -245,7 +252,7 @@
   /* ---------- 検証 ---------- */
   function bets() {
     const R = log.filter(r => r.r), row = (nm, t, S) => { const n = S.reduce((s, r) => s + r.r[t][0], 0), g = S.reduce((s, r) => s + r.r[t][1], 0), h = S.filter(r => r.r[t][1] > 0).length; return `<tr><td>${nm}</td><td>${S.length}</td><td>${S.length ? pct(h / S.length, 0) : '–'}</td><td>${n ? (g - n >= 0 ? '+' : '−') + Math.abs(g - n).toLocaleString() + '円' : '–'}</td><td><b>${n ? pct(g / n, 0) : '–'}</b></td></tr>`; }, H = R.filter(r => r.s[0][1] >= 0.45);
-    return `<div class="scroll"><table class="lg"><thead><tr><th>買い方（1点100円）</th><th>レース</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>${row('中穴狙い（三連複・条件に合う目を全部）', 'm', log.filter(r => r.r?.m))}${row('本線：★4以上の三連複1点', 't', H)}${row('三連複1点（全レース）', 't', R)}${row('馬単1点（全レース）', 'u', R)}${row('三連単3点（全レース）', 'x', R)}</tbody></table></div><p class="m">発走前に記録した買い目だけを、翌朝に自動で答え合わせします。「中穴狙い」は、朝の予想と締め切り時のオッズから決めた目で数えます。過去33か月の検証では、本線の回収率は91%でした。${R.length < 300 ? 'レース数が少ないうちは、運で大きくぶれます。' : ''}</p>`;
+    return `<div class="scroll"><table class="lg"><thead><tr><th>買い方（1点100円）</th><th>レース</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>${row('中穴狙い（三連複・条件に合う目を全部）', 'm', log.filter(r => r.r?.m))}${row('単勝が割安な馬の単勝', 'v', log.filter(r => r.r?.v))}${row('本線：★4以上の三連複1点', 't', H)}${row('三連複1点（全レース）', 't', R)}${row('馬単1点（全レース）', 'u', R)}${row('三連単3点（全レース）', 'x', R)}</tbody></table></div><p class="m">発走前に記録した買い目だけを、翌朝に自動で答え合わせします。「単勝が割安な馬」は締め切り時のオッズ、「中穴狙い」は朝の予想と締め切り時のオッズから決めた目で数えます。過去33か月の検証では、本線の回収率は91%でした。${R.length < 300 ? 'レース数が少ないうちは、運で大きくぶれます。' : ''}</p>`;
   }
   function drawTest() {
     const t = test, g = v => Math.exp(-v), x = v => Math.min(100, Math.max(0, v / 1.5 * 100)), best = t.ll.blend < t.ll.market && t.gain > 2 * t.se;
