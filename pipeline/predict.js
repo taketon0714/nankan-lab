@@ -49,7 +49,7 @@ const lv={r:{},t:''};for(const f of fs.existsSync('live')?fs.readdirSync('live')
 {const h={};for(const f of fs.existsSync('live')?fs.readdirSync('live'):[]){const j=read('live/'+f,{});if(j.t?.slice(0,10)===today)Object.assign(h,j.h)}if(Object.keys(h).length){fs.mkdirSync('../hist',{recursive:true});fs.writeFileSync(`../hist/${today}.json.gz`,require('zlib').gzipSync(JSON.stringify(h)))}}
 const end=k=>{const r=out.find(x=>x.key===k);return r&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'9999'};
 for(const x of L.values())if((x.c||x.l)&&lv.r[x.k]&&lv.r[x.k].T.slice(11).replace(':','')>=end(x.k)){const o=lv.r[x.k];if(!o.s||!o.t)continue;
-  if(x.q){const H=x.q.filter(y=>o.s[y[0]]).map(y=>({num:y[0],rs:y[1],sty:y[2],gt:y[3],r2:y[4]})),E=S.winv(H,o,null),C=S.multi(S.combo(H,o));if(E){x.b.f=S.wins(E).map(y=>'s:'+y.k);x.b.y=C.filter(y=>y.t==='三連複').map(y=>y.k);x.b.z=C.filter(y=>y.t==='三連単').map(y=>y.k)}delete x.q} // 期待値で買う目（単勝・三連複・三連単）
+  if(x.q){const H=x.q.filter(y=>o.s[y[0]]).map(y=>({num:y[0],rs:y[1],sty:y[2],gt:y[3],r2:y[4]})),E=S.winv(H,o,null),CB=S.combo(H,o),C=S.multi(CB);if(E){if(CB)x.b.h=Object.entries(CB.三連複).filter(([,y])=>y.ev>=.9&&y.o>=200).map(y=>y[0]);x.b.f=S.wins(E).map(y=>'s:'+y.k);x.b.y=C.filter(y=>y.t==='三連複').map(y=>y.k);x.b.z=C.filter(y=>y.t==='三連単').map(y=>y.k)}delete x.q} // 期待値で買う目（単勝・三連複・三連単）
   {const g=x.s.filter(([n])=>o.s[n]),t=g.reduce((a,y)=>a+y[1],0),E=S.value(g.map(y=>Math.max(y[1]/t,1e-4)),g.map(y=>y[0]),o);if(E)x.b.e=S.buys(E,!x.l,{w:g.map(y=>y[1]),nums:g.map(y=>y[0]),s:o.s,skip:new Set((out.find(y=>y.key===x.k)?.runners||[]).filter(h=>h.bad||h.ov?.length).map(h=>h.num))}).map(y=>({単勝:'s:',馬単:'u:',馬連:'q:'})[y.t]+y.k)} // 比較用：前の式
   if(x.l){const v=S.skew(o.s,o.x);x.b.v=Object.keys(v).filter(n=>S.cheap(v[n],o.s[n]));delete x.l;delete x.o2;delete x.r;continue} // 南関以外は、中穴狙いの過去の回収率が72%だったので出さない
   const {stage}=gp(x.k.split('|')[1]);let ai=x.s,c3=x.c;
@@ -58,7 +58,7 @@ for(const x of L.values())if((x.c||x.l)&&lv.r[x.k]&&lv.r[x.k].T.slice(11).replac
 for(const x of L.values())if(!x.w&&pay[x.k])x.w=pay[x.k];
 // 推奨買い目の答え合わせ（取消・除外の馬を含む目は返還として100円に数える）
 const dn=new Map(done.map(r=>[r.key,new Set(r.runners.filter(h=>h.out).map(h=>h.num))]));
-for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.replace(/^.:/,'').split('-').some(n=>o.has(+n))?100:t==='v'?pay[x.k]?.[k]||0:t==='e'||t==='f'?(k[0]==='s'?pay[x.k]?.[k.slice(2)]:combo[x.k][k[0]]?.[k.slice(2)])||0:combo[x.k][t==='m'||t==='y'?'t':t==='z'?'x':t]?.[k]||0),0)]]).filter(y=>!'mvefyz'.includes(y[0])||y[1][0]))}
+for(const x of L.values())if(x.b&&!x.r&&combo[x.k]){const o=dn.get(x.k)||new Set();x.r=Object.fromEntries(Object.entries(x.b).map(([t,v])=>[t,[v.length*100,v.reduce((s,k)=>s+(k.replace(/^.:/,'').split('-').some(n=>o.has(+n))?100:t==='v'?pay[x.k]?.[k]||0:t==='e'||t==='f'?(k[0]==='s'?pay[x.k]?.[k.slice(2)]:combo[x.k][k[0]]?.[k.slice(2)])||0:combo[x.k][t==='m'||t==='y'||t==='h'?'t':t==='z'?'x':t]?.[k]||0),0)]]).filter(y=>!'mvefyzh'.includes(y[0])||y[1][0]))}
 const nl=[...L.values()].sort((a,b)=>a.k<b.k?-1:1),lastDay=done.at(-1).date;
 fs.writeFileSync('../site/log.json','['+nl.map(x=>JSON.stringify(x)).join(',\n')+']');
 fs.writeFileSync('../site/data.json',JSON.stringify({updated:stamp,today,last:lastDay,used:done.length,ab:NK.coef.ab,stage:NK.stage,o:{ab:OT.coef.ab,stage:OT.stage},vs:Object.fromEntries([...new Set(out.map(r=>r.venue))].map(v=>[v,gp(v).stage])),trend,trained:NK.coef.trained,races:out}));
