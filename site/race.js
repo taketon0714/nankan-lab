@@ -51,5 +51,13 @@
     return Object.fromEntries(H.map((h,i)=>[h.num,{p:e[i]/S,o:l.s[h.num],ev:e[i]/S*l.s[h.num]}]))}
   // 期待値で買う目：単勝で期待値1以上、100倍未満を全部
   const wins=E=>E?Object.entries(E).filter(([,x])=>x.ev>=1&&x.o<100).map(([k,x])=>({t:'単勝',k,...x})).sort((a,b)=>b.ev-a.ev):[];
-  root.RaceSim={winv,wins,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // 三連複・三連単：1着の力(rs)と2・3着の力(r2)を、三連単の売れ方・その券種のオッズに足して確率を出す
+  const TK={"t": [0.481, 0.1171, 0.2658, 0.6235, 0.4374, -0.5171], "x": [0.5826, 0.2923, 0.2244, -0.0152, 0.9848, 0.0017, -0.0142]};
+  function combo(H,l){const n=H.length;if(!l||!l.x||!l.t||n<5||H.some(h=>h.rs==null||h.r2==null||!(l.s?.[h.num]>=1))||Object.keys(l.x).length<.7*n*(n-1)*(n-2))return null;
+    const T={},x3={};let X=0;for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const A=H[a],B=H[b],C=H[c],k=`${A.num}-${B.num}-${C.num}`,o=l.x[k],i=o>=1?1/o:1e-5,kt=[A.num,B.num,C.num].sort((x,y)=>x-y).join('-');X+=i;(T[kt]=T[kt]||{i:0,f:[A.rs+B.rs+C.rs,A.r2+B.r2+C.r2]}).i+=i;x3[k]={i,f:[A.rs,B.r2,C.r2]}}
+    const go=(M,od,w)=>{const K=Object.keys(M).filter(k=>od[k]>=1),m=w.length-4,u=K.map(k=>{const x=Math.log(Math.max(M[k].i/X,1e-8)),o=-Math.log(od[k]);return M[k].f.reduce((s,f,j)=>s+f*w[j],0)+w[m]*x+w[m+1]*o+w[m+2]*o*o/10+w[m+3]*x*x/10}),t=Math.max(...u),e=u.map(x=>Math.exp(x-t)),S=e.reduce((a,b)=>a+b,0);return Object.fromEntries(K.map((k,i)=>[k,{p:e[i]/S,o:od[k],ev:e[i]/S*od[k]}]))};
+    return{三連複:go(T,l.t,TK.t),三連単:go(x3,l.x,TK.x)}}
+  // 買う目：三連複・三連単とも期待値0.9以上、50倍未満を全部
+  const multi=C=>C?['三連複','三連単'].flatMap(t=>Object.entries(C[t]).filter(([,x])=>x.ev>=.9&&x.o<50).map(([k,x])=>({t,k,...x})).sort((a,b)=>b.ev-a.ev)):[];
+  root.RaceSim={winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
