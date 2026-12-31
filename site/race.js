@@ -57,7 +57,7 @@
     const T={},x3={};let X=0;for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const A=H[a],B=H[b],C=H[c],k=`${A.num}-${B.num}-${C.num}`,o=l.x[k],i=o>=1?1/o:1e-5,kt=[A.num,B.num,C.num].sort((x,y)=>x-y).join('-');X+=i;(T[kt]=T[kt]||{i:0,f:[A.rs+B.rs+C.rs,A.r2+B.r2+C.r2]}).i+=i;x3[k]={i,f:[A.rs,B.r2,C.r2]}}
     const go=(M,od,w)=>{const K=Object.keys(M).filter(k=>od[k]>=1),m=w.length-4,u=K.map(k=>{const x=Math.log(Math.max(M[k].i/X,1e-8)),o=-Math.log(od[k]);return M[k].f.reduce((s,f,j)=>s+f*w[j],0)+w[m]*x+w[m+1]*o+w[m+2]*o*o/10+w[m+3]*x*x/10}),t=Math.max(...u),e=u.map(x=>Math.exp(x-t)),S=e.reduce((a,b)=>a+b,0);return Object.fromEntries(K.map((k,i)=>[k,{p:e[i]/S,o:od[k],ev:e[i]/S*od[k]}]))};
     return{三連複:go(T,l.t,TK.t),三連単:go(x3,l.x,TK.x)}}
-  // 買う目：三連複・三連単とも期待値0.9以上、50倍未満を全部
-  const multi=C=>C?['三連複','三連単'].flatMap(t=>Object.entries(C[t]).filter(([,x])=>x.ev>=.9&&x.o<50).map(([k,x])=>({t,k,...x})).sort((a,b)=>b.ev-a.ev)):[];
+  // 買う目：三連複・三連単とも期待値（確率×オッズ）1以上、50倍未満を全部
+  const multi=C=>C?['三連複','三連単'].flatMap(t=>Object.entries(C[t]).filter(([,x])=>x.ev>=1&&x.o<50).map(([k,x])=>({t,k,...x})).sort((a,b)=>b.ev-a.ev)):[];
   root.RaceSim={winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
