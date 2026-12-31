@@ -28,7 +28,7 @@ jobs:
         run: |
           export TZ=Asia/Tokyo
           day=$(curl -sS -m 60 "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/made.txt?$(date +%s)" || true)
-          if [ "$(date +%-H)" -ge 5 ] && [ "$(date +%-H)" -lt 12 ] && [ "$day" != "$(date +%F)" ]; then gh workflow run daily.yml -R "$GITHUB_REPOSITORY"; sleep 280; fi
+          if [ "$(date +%-H)" -ge 3 ] && [ "$(date +%-H)" -lt 12 ] && [ "$day" != "$(date +%F)" ]; then gh workflow run daily.yml -R "$GITHUB_REPOSITORY"; sleep 280; fi
         env:
           GH_TOKEN: ${{ github.token }}
       - run: python3 pipeline/odds.py ${{ inputs.once && 'once' || '' }}
