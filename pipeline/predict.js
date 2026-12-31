@@ -45,6 +45,8 @@ const L=new Map(log.map(x=>[x.k,x]));
 for(const r of out)if(r.date===today){const a=r.runners.filter(h=>h.p).sort((x,y)=>y.p-x.p);const t=r.post&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'0000';if(now.toISOString().slice(11,16).replace(':','')<t&&a.length>1)L.set(r.key,{k:r.key,...(r.c?{}:{l:1}),t:stamp,n:a.map(h=>h.num),p:a.map(h=>h.p),s:[...a].sort((x,y)=>y.ps-x.ps).map(h=>[h.num,h.ps]),b:Object.fromEntries(Object.entries(r.pick).map(([t,v])=>[t,v.map(y=>y[0])])),c:r.c,q:a.filter(h=>h.q).map(h=>[h.num,...h.q]),o2:r.runners.filter(h=>h.p&&h.bad).map(h=>h.num)})}
 // 中穴狙いは朝にはオッズがないので、全レースが終わったあと、締め切り時のオッズで朝の予想から買い目を決めて記録する
 const lv={r:{},t:''};for(const f of fs.existsSync('live')?fs.readdirSync('live'):[]){const j=read('live/'+f,{r:{},t:''});if(j.t.slice(0,10)!==today)continue;for(const k in j.r)lv.r[k]={...j.r[k],T:j.t}}
+// 発走45分前からの単勝オッズの動きを、日ごとに残す（買った後にどれだけ下がるかの検証用）
+{const h={};for(const f of fs.existsSync('live')?fs.readdirSync('live'):[]){const j=read('live/'+f,{});if(j.t?.slice(0,10)===today)Object.assign(h,j.h)}if(Object.keys(h).length){fs.mkdirSync('../hist',{recursive:true});fs.writeFileSync(`../hist/${today}.json.gz`,require('zlib').gzipSync(JSON.stringify(h)))}}
 const end=k=>{const r=out.find(x=>x.key===k);return r&&/^\d{3,4}$/.test(r.post)?r.post.padStart(4,'0'):'9999'};
 for(const x of L.values())if((x.c||x.l)&&lv.r[x.k]&&lv.r[x.k].T.slice(11).replace(':','')>=end(x.k)){const o=lv.r[x.k];if(!o.s||!o.t)continue;
   if(x.q){const H=x.q.filter(y=>o.s[y[0]]).map(y=>({num:y[0],rs:y[1],sty:y[2],gt:y[3],r2:y[4]})),E=S.winv(H,o,null),C=S.multi(S.combo(H,o));if(E){x.b.f=S.wins(E).map(y=>'s:'+y.k);x.b.y=C.filter(y=>y.t==='三連複').map(y=>y.k);x.b.z=C.filter(y=>y.t==='三連単').map(y=>y.k)}delete x.q} // 期待値で買う目（単勝・三連複・三連単）
