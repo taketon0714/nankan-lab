@@ -8,6 +8,13 @@ for i in $(seq 14 -1 0); do
   # 終わった月は取り直さない。今月と先月だけ、1日1回まで更新する（公式の更新は午前2時ごろなので、それより前は取りに行かない）
   if [ ! -s "$f" ] || { [ $i -le 1 ] && [ "$(date -r "$f" +%Y%m%d)" != "$(date +%Y%m%d)" ] && [ "$(date +%H%M)" -ge 0230 ]; }; then get "$f" "$B/RaceDataDownload?type=monthly&k_year=$y&k_month=$m"; sleep 12; fi
 done
+# 月の終わりは、翌月分のファイルに次の開催の出馬表が入る（1日1回まで。まだ無ければ飛ばす）
+n=$(date -d '+3 day' +%Y%m)
+if [ "$n" != "$(date +%Y%m)" ]; then f=zip/race_$n.zip
+  if [ ! -s "$f" ] || [ "$(date -r "$f" +%Y%m%d)" != "$(date +%Y%m%d)" ]; then
+    if curl -sS -f -m 120 -o "$f.part" "$B/RaceDataDownload?type=monthly&k_year=${n:0:4}&k_month=$((10#${n:4:2}))" && python3 -I -c "import zipfile,sys;zipfile.ZipFile(sys.argv[1]).testzip()" "$f.part"; then mv "$f.part" "$f"; echo "翌月分 $n"; else rm -f "$f.part"; echo "翌月分はまだない $n"; fi; sleep 12
+  fi
+fi
 get zip/daily_race.zip "$B/RaceDataDownload?type=daily"; sleep 12
 get zip/daily_odds.zip "$B/OddsDataDownload?type=daily" || rm -f zip/daily_odds.zip*
 # 締め切り時のオッズ（自分で貯めたもの。中穴狙いの答え合わせに使う）
