@@ -6,7 +6,10 @@ get(){ curl -sS -f -m 120 --retry 1 --retry-delay 130 -o "$1.part" "$2"; python3
 for i in $(seq 14 -1 0); do
   y=$(date -d "$(date +%Y-%m-01) -$i month" +%Y); m=$(date -d "$(date +%Y-%m-01) -$i month" +%-m); f=$(printf 'zip/race_%d%02d.zip' $y $m)
   # 終わった月は取り直さない。今月と先月だけ、1日1回まで更新する（公式の更新は午前2時ごろなので、それより前は取りに行かない）
-  if [ ! -s "$f" ] || { [ $i -le 1 ] && [ "$(date -r "$f" +%Y%m%d)" != "$(date +%Y%m%d)" ] && [ "$(date +%H%M)" -ge 0230 ]; }; then get "$f" "$B/RaceDataDownload?type=monthly&k_year=$y&k_month=$m"; sleep 12; fi
+  if [ ! -s "$f" ] || { [ $i -le 1 ] && [ "$(date -r "$f" +%Y%m%d)" != "$(date +%Y%m%d)" ] && [ "$(date +%H%M)" -ge 0230 ]; }; then
+    # 月の初めは、今月分のファイルがまだ無いことがある。そのときは飛ばして「当日」のファイルだけで作る
+    if [ $i -eq 0 ]; then curl -sS -f -m 120 -o "$f.part" "$B/RaceDataDownload?type=monthly&k_year=$y&k_month=$m" && python3 -I -c "import zipfile,sys;zipfile.ZipFile(sys.argv[1]).testzip()" "$f.part" && mv "$f.part" "$f" || { rm -f "$f.part"; echo "今月分はまだない $y-$m"; }
+    else get "$f" "$B/RaceDataDownload?type=monthly&k_year=$y&k_month=$m"; fi; sleep 12; fi
 done
 # 月の終わりは、翌月分のファイルに次の開催の出馬表が入る（1日1回まで。まだ無ければ飛ばす）
 n=$(date -d '+3 day' +%Y%m)
