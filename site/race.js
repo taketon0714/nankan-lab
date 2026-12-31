@@ -42,5 +42,14 @@
   // i:{w:勝率, nums, s:単勝オッズ, skip:買われすぎの印がある馬番}。印のある馬と、AIの勝率が人気の7割に届かない馬を含む目は除く（どちらも前半・後半とも回収率が低かった）
   const buys=(E,nk,i)=>{if(!E)return[];const t0=i.nums.reduce((a,n)=>a+1/i.s[n],0),W=i.w.reduce((a,b)=>a+b,0),no=new Set(i.nums.filter((n,j)=>i.skip.has(n)||i.w[j]/W*i.s[n]*t0<.7));
     return Object.keys(VMAX).filter(t=>E[t]&&!(nk&&t==='馬連')).flatMap(t=>Object.entries(E[t]).filter(([k,x])=>x.ev>=.9&&x.o<VMAX[t]&&!k.split('-').some(n=>no.has(+n))).map(([k,x])=>({t,k,...x}))).sort((a,b)=>b.ev-a.ev)};
-  root.RaceSim={value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // 単勝の勝率：単勝オッズ・三連単の売れ方・「人気では説明できない強さ」(rs)・当日の馬場×脚質と枠 を混ぜる（重みは2026年3〜12月の全国11,745レース）
+  // H:[{num,rs,sty,gt}] l:{s,x} use:{front,inn} → {馬番:{p,o,ev}}
+  const MIX=[0.0047, -0.2077, 0.8244, -0.165, 0.566, -0.2343, -0.7388];
+  function winv(H,l,use){const n=H.length;if(!l||!l.x||!l.s||n<5||H.some(h=>h.rs==null||!(l.s[h.num]>=1))||Object.keys(l.x).length<.7*n*(n-1)*(n-2))return null;
+    const nu=new Set(H.map(h=>String(h.num))),I={};let X=0;for(const k in l.x){const a=k.split('-');if(!(l.x[k]>=1)||!a.every(y=>nu.has(y)))continue;const i=1/l.x[k];I[a[0]]=(I[a[0]]||0)+i;X+=i}
+    const u=H.map(h=>{const o=-Math.log(l.s[h.num]),x=Math.log(Math.max((I[h.num]||0)/X,1e-8));return MIX[0]*o+MIX[1]*o*o/10+MIX[2]*x+MIX[3]*x*x/10+MIX[4]*h.rs+(use?MIX[5]*use.front*h.sty+MIX[6]*use.inn*h.gt:0)}),m=Math.max(...u),e=u.map(x=>Math.exp(x-m)),S=e.reduce((a,b)=>a+b,0);
+    return Object.fromEntries(H.map((h,i)=>[h.num,{p:e[i]/S,o:l.s[h.num],ev:e[i]/S*l.s[h.num]}]))}
+  // 期待値で買う目：単勝で期待値1以上、100倍未満を全部
+  const wins=E=>E?Object.entries(E).filter(([,x])=>x.ev>=1&&x.o<100).map(([k,x])=>({t:'単勝',k,...x})).sort((a,b)=>b.ev-a.ev):[];
+  root.RaceSim={winv,wins,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
