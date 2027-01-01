@@ -80,5 +80,17 @@
     for(const k in t3)ad('三連複',k,t3[k],l.t[k],50);return o.sort((a,b)=>b.ev-a.ev)}
   // その目のオッズだけが動いたとき、期待値がちょうど1になるオッズ（オッズが下がると確率の見積もりは上がるので、割り算だけでは出せない）。3割下がっても1以上なら null
   function floor(t,o,ev){const c=t==='単勝'?[MIX[0],MIX[1]]:t==='三連複'?[TK.t[3],TK.t[4]]:[TK.x[3]+TK.x[4],TK.x[5]+TK.x[6]],L=-Math.log(o),f=q=>{const M=-Math.log(q);return Math.log(ev)+c[0]*(M-L)+c[1]*(M*M-L*L)/10+(L-M)};if(f(o*.7)>=0)return null;let a=o*.7,b=o;for(let i=0;i<40;i++){const m=(a+b)/2;if(f(m)>=0)b=m;else a=m}return b}
-  root.RaceSim={floor,prep2,run2,simbuys,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // 買い目をボックス・流し・フォーメーションにまとめる。余計な目も、二重買いも出さない（全部足すと元の目とぴったり同じ）
+  // keys:['2-6-9',…] ord:着順どおりか（三連単） → [{a:[1頭目],b:[2頭目],c:[3頭目],n:点数,k:種類}]
+  function forms(keys,ord){const sub=a=>{const o=[];for(let m=1;m<1<<a.length;m++)o.push(a.filter((_,i)=>m>>i&1));return o},K=(a,b,c)=>ord?`${a}-${b}-${c}`:[a,b,c].sort((x,y)=>x-y).join('-'),uq=a=>[...new Set(a)].sort((x,y)=>x-y),same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+    const ex=(A,B,C)=>{const s=new Set();for(const a of A)for(const b of B)if(b!==a)for(const c of C)if(c!==a&&c!==b)s.add(K(a,b,c));return s};
+    const cand=R=>{const T=[...R].map(k=>k.split('-').map(Number)),H=uq(T.flat()),o=[],add=(A,B,C)=>{if(!A.length||!B.length||!C.length)return;const s=ex(A,B,C);if(s.size&&[...s].every(k=>R.has(k)))o.push({a:A,b:B,c:C,s,w:A.length+B.length+C.length})};
+      const third=(A,B,C)=>C.filter(c=>A.every(a=>B.every(b=>a===b||a===c||b===c||R.has(K(a,b,c))))&&A.some(a=>B.some(b=>a!==b&&a!==c&&b!==c)));
+      if(ord){const F=uq(T.map(t=>t[0])),G=uq(T.map(t=>t[1])),Z=uq(T.map(t=>t[2]));for(const A of F.length<=6?sub(F):F.map(x=>[x]))for(const B of G.length<=7?sub(G):G.map(x=>[x]))add(A,B,third(A,B,Z))}
+      else{if(H.length<=12)for(const S of sub(H))if(S.length>3)add(S,S,S);for(const a of H){const N=uq(T.filter(t=>t.includes(a)).flat()).filter(x=>x!==a);for(const B of N.length<=9?sub(N):N.map(x=>[x]))add([a],B,third([a],B,N))}}
+      return o.sort((x,y)=>y.s.size-x.s.size||x.w-y.w)};
+    const go=(R,o)=>{while(R.size){const x=cand(R)[0];o.push(x);x.s.forEach(k=>R.delete(k))}return o},cost=o=>o.length*100+o.reduce((t,x)=>t+x.w,0);let best=null;
+    if(keys.length){const seen=new Set(),C0=cand(new Set(keys)).filter(x=>{const q=[...x.s].sort().join();return seen.has(q)?false:seen.add(q)});for(const x of C0.filter((x,i)=>i<16||x.a===x.b)){const R=new Set(keys);x.s.forEach(k=>R.delete(k));const o=go(R,[x]);if(!best||cost(o)<cost(best))best=o}}
+    return(best||[]).map(({a,b,c,s})=>{if(!ord&&b.length>c.length)[b,c]=[c,b];const n=s.size,k=n===1?'1点':!ord&&same(a,b)&&same(b,c)?'ボックス':a.length===1&&b.length===1?(ord?'1・2着固定流し':'2頭軸流し'):!ord&&a.length===1&&same(b,c)?'1頭軸流し':'フォーメーション';return{a,b,c,n,k}})}
+  root.RaceSim={forms,floor,prep2,run2,simbuys,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
