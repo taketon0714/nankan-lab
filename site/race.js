@@ -78,5 +78,7 @@
     nums.forEach((x,i)=>ad('単勝',String(x),w[i],l.s[x],100));
     for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const p=((T.get(a*10000+(b+1)*100+c+1)||0)+A*w[a]*v[b]/(W-v[a])*v[c]/(W-v[a]-v[b]))/(m+A),q=[nums[a],nums[b],nums[c]],k=q.join('-'),kt=[...q].sort((x,y)=>x-y).join('-');t3[kt]=(t3[kt]||0)+p;ad('三連単',k,p,l.x[k],50)}
     for(const k in t3)ad('三連複',k,t3[k],l.t[k],50);return o.sort((a,b)=>b.ev-a.ev)}
-  root.RaceSim={prep2,run2,simbuys,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // その目のオッズだけが動いたとき、期待値がちょうど1になるオッズ（オッズが下がると確率の見積もりは上がるので、割り算だけでは出せない）。3割下がっても1以上なら null
+  function floor(t,o,ev){const c=t==='単勝'?[MIX[0],MIX[1]]:t==='三連複'?[TK.t[3],TK.t[4]]:[TK.x[3]+TK.x[4],TK.x[5]+TK.x[6]],L=-Math.log(o),f=q=>{const M=-Math.log(q);return Math.log(ev)+c[0]*(M-L)+c[1]*(M*M-L*L)/10+(L-M)};if(f(o*.7)>=0)return null;let a=o*.7,b=o;for(let i=0;i<40;i++){const m=(a+b)/2;if(f(m)>=0)b=m;else a=m}return b}
+  root.RaceSim={floor,prep2,run2,simbuys,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);

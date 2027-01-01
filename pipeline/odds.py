@@ -87,13 +87,16 @@ def main():
     while now()<end:
         if now()<first: time.sleep(min(600,max(5,(first-now()).total_seconds()))); continue
         t=time.time()
-        try:
-            if t-last>=125: X=results(get('Race')); last=t
-        except Exception as e: print('結果の取得に失敗',type(e).__name__,flush=True)
         try: D=odds(); note(D); push(D,X); bad=0; print(now().strftime('%H:%M:%S'),len(D),'レース',flush=True)
         except Exception as e:
             bad+=1; print(now().strftime('%H:%M:%S'),'失敗',type(e).__name__,flush=True)
             if bad>=8: raise SystemExit('続けて失敗したので終了')
-        time.sleep(max(125,WAIT*min(bad+1,4)-(time.time()-t)))
+        # 結果は急がないので、オッズを出したあとに取る（次の回で載る）
+        try:
+            if t-last>=125: last=time.time(); X=results(get('Race'))
+        except Exception as e: print('結果の取得に失敗',type(e).__name__,flush=True)
+        # 次は2分あけてから。発走の約4分前（締め切りの約2分前）にちょうど取れるよう、少し待つことがある
+        s=max(125,WAIT*min(bad+1,4)-(time.time()-t)); q=[w for w in ((p-now()).total_seconds()-250 for p in P) if s<=w<=s+75]
+        time.sleep(min(q) if q and not bad else s)
     if ran: open(os.path.join(os.environ.get('RUNNER_TEMP','/tmp'),'more' if end<max(P) else 'done'),'w').close() # more=まだレースが残っている、done=今日の分は終わり
 main()
