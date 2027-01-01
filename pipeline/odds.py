@@ -4,7 +4,8 @@ from datetime import datetime,timedelta,timezone
 JST=timezone(timedelta(hours=9)); now=lambda:datetime.now(JST)
 B='https://www.keiba.go.jp/KeibaWeb/DataDownload/'; N={'大井':'ooi','船橋':'funabashi','川崎':'kawasaki','浦和':'urawa','門別':'monbetsu','盛岡':'morioka','水沢':'mizusawa','金沢':'kanazawa','笠松':'kasamatsu','名古屋':'nagoya','園田':'sonoda','姫路':'himeji','高知':'kochi','佐賀':'saga'}
 T={'単勝':'s','複勝':'p','馬複':'q','ワイド':'w','馬単':'u','３連複':'t','３連単':'x'}
-OUT=os.path.join(os.environ.get('RUNNER_TEMP','/tmp'),'live'); ONCE='once' in sys.argv; WAIT=125; H={}; POST={} # H=発走45分前からの単勝オッズの記録
+OUT=os.path.join(os.environ.get('RUNNER_TEMP','/tmp'),'live'); ONCE='once' in sys.argv; WAIT=125; H={}; C={}; POST={} # C=発走12分前からの三連複・三連単の記録（締め切り直前の動きの研究用）
+# H=発走45分前からの単勝オッズの記録
 def get(kind):
     with urllib.request.urlopen(B+kind+'DataDownload?type=daily',timeout=60) as r: return zipfile.ZipFile(io.BytesIO(r.read()))
 def rows(z,name):
@@ -35,23 +36,35 @@ def results(z):
         if f.isdigit(): x['f'][int(h['馬番'])]=[int(f),int(t[:-3] or 0)*60+int(t[-3:])/10 if t.isdigit() else None]
         elif h['着差'].strip() in ('出走取消','競走除外'): x['x'].append(int(h['馬番']))
     return X
+def snap(o):
+    # 三連単の全目はかさばるので、1着ごと・三連複の目ごとの売れ方（割合）にまとめて残す
+    x=o.get('x',{}); S=sum(1/v for v in x.values()) or 1; si={}; ti={}
+    for k,v in x.items():
+        a=k.split('-'); q='-'.join(sorted(a,key=int)); si[a[0]]=si.get(a[0],0)+1/v/S; ti[q]=ti.get(q,0)+1/v/S
+    r=lambda d:{k:float(f'{v:.3g}') for k,v in d.items()}
+    return {'t':{k:v for k,v in o.get('t',{}).items() if v<150},'x':{k:v for k,v in x.items() if v<80},'si':r(si),'ti':r(ti),'n':len(x),'X':round(S,4)}
 def note(D):
     t=now()
     for k,p in POST.items():
         s=D.get(k,{}).get('s')
         if s and -3<=(p-t).total_seconds()/60<=45: H.setdefault(k,[]).append([t.strftime('%H:%M'),s])
+        if s and -3<=(p-t).total_seconds()/60<=12:
+            try: C.setdefault(k,[]).append([t.strftime('%H:%M'),snap(D[k])])
+            except Exception as e: print('三連複の記録に失敗',type(e).__name__)
 def resume():
     # 前の回が残した記録を引き継ぐ
     try:
         with urllib.request.urlopen(f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/live/note.json",timeout=30) as r: j=json.load(r)
         if j['t'][:10]==now().strftime('%Y-%m-%d'): H.update(j.get('h') or {})
+        with urllib.request.urlopen(f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/live/note2.json",timeout=30) as r: j=json.load(r)
+        if j['t'][:10]==now().strftime('%Y-%m-%d'): C.update(j.get('c') or {})
     except Exception as e: print('前の記録なし',type(e).__name__)
 def push(D,X):
     os.makedirs(OUT,exist_ok=True); g=lambda *a:subprocess.run(['git','-C',OUT,*a],check=True,stdout=subprocess.DEVNULL)
     t=now().strftime('%Y-%m-%d %H:%M')
     def put(n,o):
         with open(os.path.join(OUT,n),'w') as f: json.dump(o,f,separators=(',',':'))
-    put('note.json',{'t':t,'h':H})
+    put('note.json',{'t':t,'h':H}); put('note2.json',{'t':t,'c':C})
     for v,c in N.items():
         g_=lambda M:{k:x for k,x in M.items() if k.split('|')[1]==v}; r=g_(D)
         if r: put(c+'.json',{'t':t,'r':r,'d':g_(X),'h':g_(H)})

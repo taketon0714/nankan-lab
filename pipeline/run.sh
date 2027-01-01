@@ -22,6 +22,7 @@ get zip/daily_race.zip "$B/RaceDataDownload?type=daily"; sleep 12
 get zip/daily_odds.zip "$B/OddsDataDownload?type=daily" || rm -f zip/daily_odds.zip*
 # 締め切り時のオッズ（自分で貯めたもの。中穴狙いの答え合わせに使う）
 rm -rf live; mkdir live; for c in ooi funabashi kawasaki urawa monbetsu morioka mizusawa kanazawa kasamatsu nagoya sonoda himeji kochi saga; do curl -s -f -m 60 -o live/$c.json "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-taketon0714/nankan-lab}/live/$c.json?$(date +%s)" || rm -f live/$c.json; done
+curl -s -f -m 60 -o live/note2.json "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-taketon0714/nankan-lab}/live/note2.json?$(date +%s)" || rm -f live/note2.json
 python3 -I convert.py zip all.csv all
 # 新しい見方の計算。失敗しても予想は止めない（その日は「期待値で買う目」だけ出ない）
 echo '{}' > nf.json; { python3 -c 'import pandas' 2>/dev/null || pip install -q --break-system-packages pandas numpy; } && python3 -W ignore nf.py || echo '新しい見方の計算に失敗'
