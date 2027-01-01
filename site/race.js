@@ -50,7 +50,10 @@
     const u=H.map(h=>{const o=-Math.log(l.s[h.num]),x=Math.log(Math.max((I[h.num]||0)/X,1e-8));return MIX[0]*o+MIX[1]*o*o/10+MIX[2]*x+MIX[3]*x*x/10+MIX[4]*h.rs+(use?MIX[5]*use.front*h.sty+MIX[6]*use.inn*h.gt:0)}),m=Math.max(...u),e=u.map(x=>Math.exp(x-m)),S=e.reduce((a,b)=>a+b,0);
     return Object.fromEntries(H.map((h,i)=>[h.num,{p:e[i]/S,o:l.s[h.num],ev:e[i]/S*l.s[h.num]}]))}
   // 期待値で買う目：単勝で期待値1以上、100倍未満を全部
-  const wins=E=>E?Object.entries(E).filter(([,x])=>x.ev>=1&&x.o<100).map(([k,x])=>({t:'単勝',k,...x})).sort((a,b)=>b.ev-a.ev):[];
+  // AIの期待値は1割ほど高めに出る（2026年4〜12月：見込み2,252的中に対し実際2,038。高く見積もりすぎた目ほど選ばれるため）。単勝と三連複は1割引いてから1以上かを見る。三連単は高めに出ていなかったので引かない
+  // 1,100m未満は、AIの見立てが人気を上回れていないので買わない（前半・後半とも回収率85%前後）
+  const CUT={単勝:.9,三連複:.9,三連単:1},SHORT=1100,fair=(t,x)=>({...x,p:x.p*CUT[t],ev:x.ev*CUT[t],ev0:x.ev});
+  const wins=(E,dist)=>E&&!(dist<SHORT)?Object.entries(E).map(([k,x])=>[k,fair('単勝',x)]).filter(([,x])=>x.ev>=1&&x.o<100).map(([k,x])=>({t:'単勝',k,...x})).sort((a,b)=>b.ev-a.ev):[];
   // 三連複・三連単：1着の力(rs)と2・3着の力(r2)を、三連単の売れ方・その券種のオッズに足して確率を出す
   const TK={"t": [0.4789, 0.1307, 0.2656, 0.6182, 0.4355, -0.5158], "x": [0.5933, 0.2933, 0.2343, -0.0162, 0.9838, 0.0015, -0.0143]};
   function combo(H,l){const n=H.length;if(!l||!l.x||!l.t||n<5||H.some(h=>h.rs==null||h.r2==null||!(l.s?.[h.num]>=1))||Object.keys(l.x).length<.7*n*(n-1)*(n-2))return null;
@@ -58,7 +61,7 @@
     const go=(M,od,w)=>{const K=Object.keys(M).filter(k=>od[k]>=1),m=w.length-4,u=K.map(k=>{const x=Math.log(Math.max(M[k].i/X,1e-8)),o=-Math.log(od[k]);return M[k].f.reduce((s,f,j)=>s+f*w[j],0)+w[m]*x+w[m+1]*o+w[m+2]*o*o/10+w[m+3]*x*x/10}),t=Math.max(...u),e=u.map(x=>Math.exp(x-t)),S=e.reduce((a,b)=>a+b,0);return Object.fromEntries(K.map((k,i)=>[k,{p:e[i]/S,o:od[k],ev:e[i]/S*od[k]}]))};
     return{三連複:go(T,l.t,TK.t),三連単:go(x3,l.x,TK.x)}}
   // 買う目：三連複・三連単とも期待値（確率×オッズ）1以上、50倍未満を全部
-  const multi=C=>C?['三連複','三連単'].flatMap(t=>Object.entries(C[t]).filter(([,x])=>x.ev>=1&&x.o<50).map(([k,x])=>({t,k,...x})).sort((a,b)=>b.ev-a.ev)):[];
+  const multi=(C,dist)=>C&&!(dist<SHORT)?['三連複','三連単'].flatMap(t=>Object.entries(C[t]).map(([k,x])=>[k,fair(t,x)]).filter(([,x])=>x.ev>=1&&x.o<50).map(([k,x])=>({t,k,...x})).sort((a,b)=>b.ev-a.ev)):[];
   // ---- 細かい展開シミュレーション（2027年1月〜）：オッズは使わない。馬ごとのムラ、逃げ馬の競り合い、位置を取れなかった逃げ馬、外を回る損、上がりの速さとペースを入れる ----
   // H:[{e:先行力, q2:[実力, 走りのばらつき, 走数, 間隔, 上がり, 4角からの伸び]}] V:{...その競馬場の係数, c:全体の係数, uf, ug}
   function prep2(H,V){const n=H.length,c=V.c,col=j=>dm(H.map(h=>h.q2[j])),dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0),e=H.map(h=>h.e??.5),E=dm(e),G=dm(H.map((_,i)=>n>1?i/(n-1):0)),s=col(0),SD=col(1).map(x=>x/c.k[0]),L3=col(4).map(x=>x/c.k[1]),TR=col(5).map(x=>x/c.k[2]),N=col(2),Rr=col(3),
@@ -86,5 +89,5 @@
     const go=(R,o)=>{while(R.size){const x=cand(R)[0];o.push(x);x.s.forEach(k=>R.delete(k))}return o},cost=o=>o.length*100+o.reduce((t,x)=>t+x.w,0);let best=null;
     if(keys.length){const seen=new Set(),C0=cand(new Set(keys)).filter(x=>{const q=[...x.s].sort().join();return seen.has(q)?false:seen.add(q)});for(const x of C0.filter((x,i)=>i<16||x.a===x.b)){const R=new Set(keys);x.s.forEach(k=>R.delete(k));const o=go(R,[x]);if(!best||cost(o)<cost(best))best=o}}
     return(best||[]).map(({a,b,c,s})=>{if(!ord&&b.length>c.length)[b,c]=[c,b];const n=s.size,k=n===1?'1点':!ord&&same(a,b)&&same(b,c)?'ボックス':a.length===1&&b.length===1?(ord?'1・2着固定流し':'2頭軸流し'):!ord&&a.length===1&&same(b,c)?'1頭軸流し':'フォーメーション';return{a,b,c,n,k}})}
-  root.RaceSim={forms,floor,prep2,run2,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  root.RaceSim={CUT,SHORT,forms,floor,prep2,run2,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
