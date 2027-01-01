@@ -44,7 +44,7 @@
     return Object.keys(VMAX).filter(t=>E[t]&&!(nk&&t==='馬連')).flatMap(t=>Object.entries(E[t]).filter(([k,x])=>x.ev>=.9&&x.o<VMAX[t]&&!k.split('-').some(n=>no.has(+n))).map(([k,x])=>({t,k,...x}))).sort((a,b)=>b.ev-a.ev)};
   // 単勝の勝率：単勝オッズ・三連単の売れ方・「人気では説明できない強さ」(rs)・当日の馬場×脚質と枠 を混ぜる（重みは2026年3〜12月の全国11,745レース）
   // H:[{num,rs,sty,gt}] l:{s,x} use:{front,inn} → {馬番:{p,o,ev}}
-  const MIX=[0.0047, -0.2077, 0.8244, -0.165, 0.566, -0.2343, -0.7388];
+  const MIX=[0.0055, -0.2063, 0.8224, -0.1668, 0.5724, -0.2303, -0.7162];
   function winv(H,l,use){const n=H.length;if(!l||!l.x||!l.s||n<5||H.some(h=>h.rs==null||!(l.s[h.num]>=1))||Object.keys(l.x).length<.7*n*(n-1)*(n-2))return null;
     const nu=new Set(H.map(h=>String(h.num))),I={};let X=0;for(const k in l.x){const a=k.split('-');if(!(l.x[k]>=1)||!a.every(y=>nu.has(y)))continue;const i=1/l.x[k];I[a[0]]=(I[a[0]]||0)+i;X+=i}
     const u=H.map(h=>{const o=-Math.log(l.s[h.num]),x=Math.log(Math.max((I[h.num]||0)/X,1e-8));return MIX[0]*o+MIX[1]*o*o/10+MIX[2]*x+MIX[3]*x*x/10+MIX[4]*h.rs+(use?MIX[5]*use.front*h.sty+MIX[6]*use.inn*h.gt:0)}),m=Math.max(...u),e=u.map(x=>Math.exp(x-m)),S=e.reduce((a,b)=>a+b,0);
@@ -52,7 +52,7 @@
   // 期待値で買う目：単勝で期待値1以上、100倍未満を全部
   const wins=E=>E?Object.entries(E).filter(([,x])=>x.ev>=1&&x.o<100).map(([k,x])=>({t:'単勝',k,...x})).sort((a,b)=>b.ev-a.ev):[];
   // 三連複・三連単：1着の力(rs)と2・3着の力(r2)を、三連単の売れ方・その券種のオッズに足して確率を出す
-  const TK={"t": [0.481, 0.1171, 0.2658, 0.6235, 0.4374, -0.5171], "x": [0.5826, 0.2923, 0.2244, -0.0152, 0.9848, 0.0017, -0.0142]};
+  const TK={"t": [0.4789, 0.1307, 0.2656, 0.6182, 0.4355, -0.5158], "x": [0.5933, 0.2933, 0.2343, -0.0162, 0.9838, 0.0015, -0.0143]};
   function combo(H,l){const n=H.length;if(!l||!l.x||!l.t||n<5||H.some(h=>h.rs==null||h.r2==null||!(l.s?.[h.num]>=1))||Object.keys(l.x).length<.7*n*(n-1)*(n-2))return null;
     const T={},x3={};let X=0;for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const A=H[a],B=H[b],C=H[c],k=`${A.num}-${B.num}-${C.num}`,o=l.x[k],i=o>=1?1/o:1e-5,kt=[A.num,B.num,C.num].sort((x,y)=>x-y).join('-');X+=i;(T[kt]=T[kt]||{i:0,f:[A.rs+B.rs+C.rs,A.r2+B.r2+C.r2]}).i+=i;x3[k]={i,f:[A.rs,B.r2,C.r2]}}
     const go=(M,od,w)=>{const K=Object.keys(M).filter(k=>od[k]>=1),m=w.length-4,u=K.map(k=>{const x=Math.log(Math.max(M[k].i/X,1e-8)),o=-Math.log(od[k]);return M[k].f.reduce((s,f,j)=>s+f*w[j],0)+w[m]*x+w[m+1]*o+w[m+2]*o*o/10+w[m+3]*x*x/10}),t=Math.max(...u),e=u.map(x=>Math.exp(x-t)),S=e.reduce((a,b)=>a+b,0);return Object.fromEntries(K.map((k,i)=>[k,{p:e[i]/S,o:od[k],ev:e[i]/S*od[k]}]))};

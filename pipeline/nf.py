@@ -1,4 +1,4 @@
-# 過去の走りの新しい見方（ペース補正・上がり・距離別・人気より走ったか・着順レーティングなど28項目）。どれも前日までの結果だけから作る → nf.json {レース:{馬番:[28個]}}
+# 過去の走りの新しい見方（ペース補正・上がり・距離別・人気より走ったか・着順レーティングなど29項目）。どれも前日までの結果だけから作る → nf.json {レース:{馬番:[29個]}}
 import pandas as pd,numpy as np,json,collections as C,pickle,time
 d=pd.read_csv('all.csv',usecols=['日付','競馬場','レース番号','距離','馬場状態','馬番','枠番','馬ID','騎手','着順','走破タイム','人気','通過率','上がり','調教師','賞金','四角率','レース上がり','増減'],low_memory=False)
 for c in('着順','走破タイム','馬番','枠番','人気','通過率','上がり','賞金','四角率','レース上がり','増減','距離'):d[c]=pd.to_numeric(d[c],errors='coerce')
@@ -22,12 +22,13 @@ def dec(l,day,hl,j):  # l:[(day,値...)] 時間で薄めた和と重み
     return s,w
 H=C.defaultdict(list);ELO=C.defaultdict(float);JM=C.defaultdict(lambda:[0,0]);JT=C.defaultdict(lambda:[0,0]);TM=C.defaultdict(lambda:[0,0]);JH=C.defaultdict(lambda:[0,0]);FV=C.defaultdict(lambda:[0,0])
 NM=['r45','r120','r300','rc6','rlog','l3f','pace','trip','dist','ven','elo','surp','surp1','trend','best5','sec5','sd','jmk','tmk','jtmk','jh','style','stylepace','cls','n','rest','front','gate']
+CG=C.defaultdict(lambda:[0.,0.])  # コース（競馬場・距離）ごとの、内・中・外の枠の有利不利：人気よりどれだけ走ったか
 out={};t0=time.time();# 人気ごとの「期待される着順の割合」
 K=1.5
 def rate(h,day,j,hl):
     s,w=dec(H[h],day,hl,j);return s/(w+K*.25) if w>0 else None
 for day,D in d.groupby('day',sort=True):
-    upd=[]
+    upd=[];cgu=[]
     for k,q in D.groupby('k',sort=False):
         ids=q['馬ID'].values;ven=q['競馬場'].iat[0];dist=q['距離'].iat[0];n=len(q);jk=q['騎手'].values;tr=q['調教師'].values;pr=q['賞金'].iat[0];F=[]
         for h,j,t,gt in zip(ids,jk,tr,q['馬番'].values):
@@ -52,7 +53,10 @@ for day,D in d.groupby('day',sort=True):
         X=np.array(F,float);st=X[:,21];nf=np.nansum(st<.25);X[:,22]=(st-.5)*(nf-2.5) if np.isfinite(st).any() else np.nan
         with np.errstate(all='ignore'):
             mu=np.nanmean(X,0) if len(X) else 0;mu=np.where(np.isfinite(mu),mu,0);miss=np.isnan(X);X=np.where(miss,mu,X)
-        out[k]=(q['馬番'].values.astype(int),(X-mu).astype('f4'),X[:,24]==0,q['人気'].values)
+        cg=np.array([(lambda a:a[0]/(a[1]+150))(CG[ven,dist,min(2,int(3*i/n))]) for i in range(n)])
+        pf=q['着順'].values;pq=q['人気'].values;kk=(pf>0)&np.isfinite(pq);mm=kk.sum()
+        if mm>=5:cgu+=[((ven,dist,min(2,int(3*i/n))),(min(pq[i],mm)-pf[i])/(mm-1)) for i in range(n) if kk[i]]
+        out[k]=(q['馬番'].values.astype(int),np.c_[X-mu,cg-cg.mean()].astype('f4'),X[:,24]==0,q['人気'].values)
         ok=(q['着順'].values>0)&(q['走破タイム'].values>0)
         if ok.sum()<5:continue
         Q=q[ok];y=-(Q['走破タイム'].values-Q['走破タイム'].min())*1600/dist;ih=Q['馬ID'].values;ps=Q['通過率'].fillna(.5).values;z=PZ[k]
@@ -69,6 +73,7 @@ for day,D in d.groupby('day',sort=True):
         for i,h in enumerate(ih):
             nz=lambda v:float(v) if np.isfinite(v) else None
             upd.append((h,(day,y3[i],y6[i],yl[i],nz(l3[i]),pc[i],trip[i],dist,ven,nz(su[i]),nz(Q['通過率'].values[i]),pr),de[i],Q['騎手'].values[i],Q['調教師'].values[i],nz(su[i])))
+    for c_,s in cgu:a=CG[c_];a[0]=a[0]*.998+s;a[1]=a[1]*.998+1
     for h,x,de,j,t,s in upd:
         H[h].append(x);H[h]=H[h][-20:];ELO[h]+=.9*de
         if s is not None:
