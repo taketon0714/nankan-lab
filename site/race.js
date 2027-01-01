@@ -72,12 +72,6 @@
     const r4=rank(P.m4.map((m,i)=>m+B[5]*d1[i]+B[6]*d1[i]*z+B[7]*(s[i]*d1[i]-ms)+P.g4[i]*pick(c.q4))),ba=Math.max(P.nf-2,0);
     const f=P.my.map((m,i)=>{const d=d1[i],d4=r4[i]-.5;return m+b[6]*d4+b[7]*d+b[8]*d*z+b[9]*P.L3[i]*z+b[10]*P.FR[i]*Math.max(d-P.E[i],0)+b[11]*(d<-.3?ba:0)+b[12]*s[i]*d4+b[13]*d4*P.nfr-fr*d-inn*P.G[i]+P.gy[i]*pick(c.qy)});
     return{r1,r4,f,z}}
-  // シミュレーションの確率だけで出す、期待値（確率×オッズ）1以上の目。単勝100倍未満・三連複と三連単50倍未満（期待値で買う目と同じ条件）
-  // T:Map(1着*10000+(2着+1)*100+3着+1 → 回数) m:回数 win:1着の割合
-  function simbuys(T,m,win,nums,l){const n=nums.length;if(!l||!l.s||!l.t||!l.x||n<4)return null;const w=win.map(x=>(x*m+.5)/(m+.5*n)),v=w.map(x=>x**.85),W=v.reduce((a,b)=>a+b,0),A=m*.06,t3={},o=[],ad=(t,k,p,od,mx)=>{if(od>=1&&od<mx&&p*od>=1)o.push({t,k,p,o:od,ev:p*od})};
-    nums.forEach((x,i)=>ad('単勝',String(x),w[i],l.s[x],100));
-    for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const p=((T.get(a*10000+(b+1)*100+c+1)||0)+A*w[a]*v[b]/(W-v[a])*v[c]/(W-v[a]-v[b]))/(m+A),q=[nums[a],nums[b],nums[c]],k=q.join('-'),kt=[...q].sort((x,y)=>x-y).join('-');t3[kt]=(t3[kt]||0)+p;ad('三連単',k,p,l.x[k],50)}
-    for(const k in t3)ad('三連複',k,t3[k],l.t[k],50);return o.sort((a,b)=>b.ev-a.ev)}
   // その目のオッズだけが動いたとき、期待値がちょうど1になるオッズ（オッズが下がると確率の見積もりは上がるので、割り算だけでは出せない）。3割下がっても1以上なら null
   function floor(t,o,ev){const c=t==='単勝'?[MIX[0],MIX[1]]:t==='三連複'?[TK.t[3],TK.t[4]]:[TK.x[3]+TK.x[4],TK.x[5]+TK.x[6]],L=-Math.log(o),f=q=>{const M=-Math.log(q);return Math.log(ev)+c[0]*(M-L)+c[1]*(M*M-L*L)/10+(L-M)};if(f(o*.7)>=0)return null;let a=o*.7,b=o;for(let i=0;i<40;i++){const m=(a+b)/2;if(f(m)>=0)b=m;else a=m}return b}
   // 買い目をボックス・流し・フォーメーションにまとめる。余計な目も、二重買いも出さない（全部足すと元の目とぴったり同じ）
@@ -92,5 +86,5 @@
     const go=(R,o)=>{while(R.size){const x=cand(R)[0];o.push(x);x.s.forEach(k=>R.delete(k))}return o},cost=o=>o.length*100+o.reduce((t,x)=>t+x.w,0);let best=null;
     if(keys.length){const seen=new Set(),C0=cand(new Set(keys)).filter(x=>{const q=[...x.s].sort().join();return seen.has(q)?false:seen.add(q)});for(const x of C0.filter((x,i)=>i<16||x.a===x.b)){const R=new Set(keys);x.s.forEach(k=>R.delete(k));const o=go(R,[x]);if(!best||cost(o)<cost(best))best=o}}
     return(best||[]).map(({a,b,c,s})=>{if(!ord&&b.length>c.length)[b,c]=[c,b];const n=s.size,k=n===1?'1点':!ord&&same(a,b)&&same(b,c)?'ボックス':a.length===1&&b.length===1?(ord?'1・2着固定流し':'2頭軸流し'):!ord&&a.length===1&&same(b,c)?'1頭軸流し':'フォーメーション';return{a,b,c,n,k}})}
-  root.RaceSim={forms,floor,prep2,run2,simbuys,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  root.RaceSim={forms,floor,prep2,run2,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
