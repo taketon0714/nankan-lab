@@ -114,7 +114,7 @@
     const L = r.runners.filter(h => h.p && !isOut(r, h));
     if (L.length < 2) { cur = null; $('list').innerHTML = '<p>2頭以上いないと計算できません。除外を外してください。</p>'; $('tick').innerHTML = ''; $('aska').innerHTML = asked = ''; return; }
     const odds = L.map(h => winOdds(r, h)), full = odds.every(o => o >= 1), nums = L.map(h => h.num);
-    const P = S.prep(L.map((h, i) => ({ s: h.s, e: h.e, g: L.length > 1 ? i / (L.length - 1) : 0 })), G.stage), dev = develop(P, L.length);
+    const P = S.prep(L.map((h, i) => ({ s: h.s, e: h.e, g: L.length > 1 ? i / (L.length - 1) : 0 })), G.stage), old = develop(P, L.length), V2 = D.sim2?.v?.[r.venue] && L.every(h => h.q2) ? { ...D.sim2.v[r.venue], c: D.sim2.c } : null, P2 = V2 && S.prep2(L, V2), dev = V2 ? develop(P2, L.length, 10000, opt(), V2) : old;
     let sim = dev, sd = null, mu = null;
     if (st.how !== 'sim') {
       const T = L.reduce((s, h) => s + h.p, 0); let p = L.map(h => h.p / T);
@@ -124,16 +124,16 @@
     const hand = r.runners.some(h => liveOf(r)?.s?.[h.num] && !L.includes(h)); // 市場では走る馬を手で外したとき、期待値は出さない
     const ai = L.reduce((s, h) => s + h.p, 0), fair = full && !hand ? K.blend(L.map(h => h.p / ai), K.market(odds), G.ab) : null, same = quiet && cur?.r === r && cur.L.length === L.length;
     // 期待値：三連単の売れ方も入れた式。まだ三連単が売れていないときは前からの式
-    const lo = liveOf(r), vw = sim.win.map(x => (x * sim.m + 0.5) / (sim.m + L.length * 0.5)), VE = full && !hand && lo ? S.value(vw, nums, { ...lo, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }) : null, HQ = L.map(h => ({ num: h.num, rs: h.q?.[0], sty: h.q?.[1], gt: h.q?.[2], r2: h.q?.[3] })), CB = full && !hand && lo ? S.combo(HQ, lo) : null, WV = full && !hand && lo ? S.winv(HQ, { x: lo.x, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }, { front: setting('front'), inn: setting('inn') }) : null, fair2 = WV ? nums.map(n => WV[n].p) : VE?.単勝 ? nums.map(n => VE.単勝[n].p) : fair;
-    cur = { r, L, odds, full, fair: fair2, value: WV, buys: [...S.wins(WV), ...S.multi(CB)], P, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums), hand, ev: hand ? {} : { ...fairEV(r, { T: sim.T, m: sim.m, win: sim.win }, nums), ...(VE ? Object.fromEntries(Object.entries(VE).filter(([t]) => t !== '単勝')) : {}), ...(CB || {}) } };
-    drawValue(); drawPick(); drawAsk(); drawFlow(); drawToday(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
+    const lo = liveOf(r), vw = sim.win.map(x => (x * sim.m + 0.5) / (sim.m + L.length * 0.5)), VE = full && !hand && lo ? S.value(old.win.map(x => (x * old.m + 0.5) / (old.m + L.length * 0.5)), nums, { ...lo, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }) : null, HQ = L.map(h => ({ num: h.num, rs: h.q?.[0], sty: h.q?.[1], gt: h.q?.[2], r2: h.q?.[3] })), CB = full && !hand && lo ? S.combo(HQ, lo) : null, WV = full && !hand && lo ? S.winv(HQ, { x: lo.x, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }, { front: setting('front'), inn: setting('inn') }) : null, fair2 = WV ? nums.map(n => WV[n].p) : VE?.単勝 ? nums.map(n => VE.単勝[n].p) : fair;
+    cur = { r, L, odds, full, fair: fair2, value: WV, buys: [...S.wins(WV), ...S.multi(CB)], P, old, P2, V2, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums), hand, ev: hand ? {} : { ...fairEV(r, st.how === 'sim' ? old : { T: sim.T, m: sim.m, win: sim.win }, nums), ...(VE ? Object.fromEntries(Object.entries(VE).filter(([t]) => t !== '単勝')) : {}), ...(CB || {}) } };
+    drawValue(); drawPick(); drawAsk(); drawFlow(); drawSim(); drawToday(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
   }
   // 展開シミュレーションを1万回
   const opt = () => ({ z: st.pace === '' ? undefined : +st.pace, front: setting('front'), inn: setting('inn') });
-  function develop(P, n, m = 10000, O = opt()) {
+  function develop(P, n, m = 10000, O = opt(), V) {
     const U = K.rng(9), win = Array(n).fill(0), top3 = Array(n).fill(0), lead = Array(n).fill(0), four = Array(n).fill(0), T = new Map(); let fast = 0, slow = 0;
     for (let q = 0; q < m; q++) {
-      const { r1, r4, f, z } = S.run(P, G.stage, U, O); if (z > 0.6) fast++; else if (z < -0.6) slow++; let a = -1, b = -1, c = -1;
+      const { r1, r4, f, z } = V ? S.run2(P, V, U, O) : S.run(P, G.stage, U, O); if (z > 0.6) fast++; else if (z < -0.6) slow++; let a = -1, b = -1, c = -1;
       for (let i = 0; i < n; i++) { if (a < 0 || f[i] > f[a]) { c = b; b = a; a = i; } else if (b < 0 || f[i] > f[b]) { c = b; b = i; } else if (c < 0 || f[i] > f[c]) c = i; four[i] += r4[i]; }
       win[a]++; for (const i of [a, b, c]) if (i >= 0) top3[i]++; lead[r1.indexOf(0)]++;
       const k = a * 10000 + (b + 1) * 100 + c + 1; T.set(k, (T.get(k) || 0) + 1);
@@ -146,6 +146,15 @@
     const pace = [st.pace !== '' ? { '1.3': '速い（指定）', '0': 'ふつう（指定）', '-1.3': '遅い（指定）' }[st.pace] : dev.fast - dev.slow > 0.12 ? '速め' : dev.slow - dev.fast > 0.12 ? '遅め' : '平均くらい', st.pace !== '' ? '' : pc.map(x => x[0] + ' ' + pct(x[1], 0)).join('・')], k = one[0], tri = [Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100 - 1].filter(i => i >= 0);
     const row = a => a.map(i => cap(L[i])).join('');
     $('flow').innerHTML = `<div><small>最初に前へ行きそう</small><p>${row(lead.slice(0, 3))}</p><small>先頭になった割合 ${lead.slice(0, 3).map(i => pct(dev.lead[i], 0)).join('・')}</small></div><div><small>4コーナーで前にいる</small><p>${row(four.slice(0, 4))}</p><small>平均の位置が前の順</small></div><div><small>1着が多い</small><p>${row(win.slice(0, 3))}</p><small>${win.slice(0, 3).map(i => pct(dev.win[i], 0)).join('・')}</small></div><div><small>ペース</small><p class="big">${pace[0]}</p><small>いつも先頭争いをする馬${nige}頭、前めの馬${senko}頭${pace[1] ? '<br>' + pace[1] : ''}</small></div><div><small>一番多かった決着</small><p>${row(tri)}</p><small>1万回のうち${one[1].toLocaleString()}回</small></div>`;
+  }
+  // シミュレーションだけの予想と買い目：「期待値で買う目」とは混ぜない
+  function drawSim() {
+    const { r, L, dev, V2, P2, odds } = cur, t = test.sim2, g = t[G.nk ? 'nk' : 'o'];
+    if (!V2) { $('simb').innerHTML = '<h3>シミュレーションだけの予想</h3><p class="m">新しいシミュレーションは、次の予想の更新から使います。今は前のシミュレーションで表示しています。</p>'; return; }
+    const by = L.map((_, i) => i).sort((a, b) => dev.win[b] - dev.win[a]), nums = L.map(h => h.num), T3 = K.tickets({ T: dev.T, m: dev.m }, nums).三連複.slice(0, 3), mu = L.map((_, i) => i).sort((a, b) => P2.gy[b] - P2.gy[a]).slice(0, 2), l = liveOf(r);
+    const B = cur.hand || !l ? null : S.simbuys(dev.T, dev.m, dev.win, nums, { ...l, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }), bk = (k, t, s) => `<span class="bk">${String(k).split('-').map(n => capOf(+n)).join(`<i>${t === '三連単' ? '→' : '-'}</i>`)}<small>${s}</small></span>`, both = B ? new Set(cur.buys.map(x => x.t + x.k)) : null;
+    const line = (nm, h, e = '') => `<div class="bt"><b>${nm}</b><div>${h}</div><small>${e}</small></div>`;
+    $('simb').innerHTML = `<h3>シミュレーションだけの予想</h3><p class="m">オッズは使わず、1万回走らせた結果だけで出しています。上の「期待値で買う目」とは別々に計算しています。</p>${line('勝つ回数が多い', by.slice(0, 4).map(i => bk(L[i].num, '', pct(dev.win[i], 0))).join(''))}${line('三連複で多い', T3.map(x => bk(x[0], '', pct(x[1]))).join(''))}${line('ムラが大きい', mu.map(i => bk(L[i].num, '', '3着以内 ' + pct(dev.top3[i], 0))).join(''), '好走と大敗の差が大きい馬')}<details><summary>シミュレーションの確率で期待値1以上の目${B ? `（${B.length}点）` : ''}</summary>${cur.hand ? '<p>オッズがついている馬を手で外しているので、出していません。</p>' : !B ? '<p>単勝・三連複・三連単のオッズが出そろうと出ます。</p>' : !B.length ? '<p>ありません。</p>' : ['単勝', '三連複', '三連単'].map(t => { const A = B.filter(x => x.t === t); return A.length ? line(t, A.map(x => bk(x.k, t, `${x.o}倍・期待値${x.ev.toFixed(2)}${both.has(t + x.k) ? '・上にもある' : ''}`)).join(''), A.length + '点') : ''; }).join('')}<p class="m"><b>この目を全部買うと、過去の回収率は${pct(t.all.all.roi, 0)}です（単勝${pct(t.all.s.roi, 0)}、三連複${pct(t.all.t.roi, 0)}、三連単${pct(t.all.x.roi, 0)}）。買い目としてはおすすめしません。</b>${esc(t.from)}の全国${t.all.all.n.toLocaleString()}レースを、毎月それより前のデータだけで学習して計算しました。オッズを見ないシミュレーションの確率は、オッズより外れやすいためです。</p></details><p class="m">${G.nk ? '南関' : '南関以外'}の過去の成績：1位の的中${pct(t.top[G.nk ? 'nk' : 'o'].hit, 0)}、その単勝の回収率${pct(t.top[G.nk ? 'nk' : 'o'].roi, 0)}、三連複の上位3点のどれかが的中${pct(t.top[G.nk ? 'nk' : 'o'].t3, 0)}。</p>`;
   }
   function drawToday() {
     const t = cur0, base = D.trend?.[cur.r.venue]?.base, nm = ['4コーナーで前', '4コーナーで後ろ', '内の馬番', '外の馬番'], d = live?.d?.[cur.r.key], now = d && (d.g || d.w) ? `今の馬場 <b>${esc(d.g || '–')}</b>${d.w ? '・' + esc(d.w) : ''}` : '';
@@ -197,7 +206,7 @@
   }
   // 中穴狙い：自動設定のときは毎朝記録した買い目、設定や出走馬を変えたときはその場の計算
   function drawMid(auto) {
-    const { r, L, dev, odds } = cur, l = liveOf(r), T3 = auto && r.c ? r.c : K.tickets({ T: dev.T, m: dev.m }, L.map(h => h.num)).三連複;
+    const { r, L, old: dev, odds } = cur, l = liveOf(r), T3 = auto && r.c ? r.c : K.tickets({ T: dev.T, m: dev.m }, L.map(h => h.num)).三連複;
     const m = cur.hand ? null : S.mid(L.map((h, i) => ({ num: h.num, ai: auto ? h.ps : dev.win[i], odds: odds[i], bad: !!h.bad })), T3, l?.t), by = n => L.find(h => h.num === n);
     cur.mid = m; const q = test.mid[G.nk ? 'nk' : 'o'], rng = `${pct(q.ci[0], 0)}〜${pct(q.ci[1], 0)}`;
     if (!G.nk) { $('mid').innerHTML = `<h3>中穴狙い</h3><p>南関以外では、買い目を出していません。</p><p class="m">同じ選び方を南関以外の過去（2026年3〜12月・${q.n.toLocaleString()}レース）に当てはめると、回収率は${pct(q.roi, 0)}（運のぶれの幅は${rng}）でした。南関の${pct(test.mid.nk.roi, 0)}より低いので、買うほど減る見込みです。</p>`; return; }
@@ -331,7 +340,7 @@
     $('res').innerHTML = '<span class="m">ボタンを押すと、1万回のうちの1回を再現します。毎回結果が変わります（馬どうしの差は見やすく広げています）。</span>';
   }
   function oneRace(seed) { // 展開シミュレーションの1回分
-    const { r, L, P } = cur, x = S.run(P, G.stage, K.rng(seed), opt()), best = Math.max(...x.f), gap = x.f.map(v => (best - v) * r.dist / 1600);
+    const { r, L, P, P2, V2 } = cur, x = V2 ? S.run2(P2, V2, K.rng(seed), opt()) : S.run(P, G.stage, K.rng(seed), opt()), best = Math.max(...x.f), gap = x.f.map(v => (best - v) * r.dist / 1600);
     return { gap, order: gap.map((_, i) => i).sort((a, b) => gap[a] - gap[b]), r1: x.r1, r4: x.r4, lane: L.map((_, i) => i) };
   }
   function place(o, t) { // t: 先頭の進み具合。後ろとの差は 1コーナー→4コーナー→ゴールの順につなぐ
@@ -371,7 +380,7 @@
   /* ---------- 検証 ---------- */
   function bets() {
     const nk = st.tg === '南関', lg = log.filter(r => isNK(r.k.split('|')[1]) === nk), R = lg.filter(r => r.r), row = (nm, t, S) => { const n = S.reduce((s, r) => s + r.r[t][0], 0), g = S.reduce((s, r) => s + r.r[t][1], 0), h = S.filter(r => r.r[t][1] > 0).length; return `<tr><td>${nm}</td><td>${S.length}</td><td>${S.length ? pct(h / S.length, 0) : '–'}</td><td>${n ? (g - n >= 0 ? '+' : '−') + Math.abs(g - n).toLocaleString() + '円' : '–'}</td><td><b>${n ? pct(g / n, 0) : '–'}</b></td></tr>`; }, H = R.filter(r => r.s[0][1] >= 0.45);
-    return `<div class="scroll"><table class="lg"><thead><tr><th>買い方（1点100円）</th><th>レース</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>${nk ? row('中穴狙い（三連複・条件に合う目を全部）', 'm', lg.filter(r => r.r?.m)) : ''}${row('期待値で買う目（単勝）', 'f', lg.filter(r => r.r?.f))}${row('期待値で買う目（三連複）', 'y', lg.filter(r => r.r?.y))}${row('期待値で買う目（三連単）', 'z', lg.filter(r => r.r?.z))}${row('参考：三連複の200倍以上（買い目には入れていない）', 'h', lg.filter(r => r.r?.h))}${row('比較：前の期待値の式（単勝・馬単・馬連）', 'e', lg.filter(r => r.r?.e))}${row('単勝が割安な馬の単勝', 'v', lg.filter(r => r.r?.v))}${row('比較：★4以上の三連複1点', 't', H)}${row('比較：三連複1点（全レース）', 't', R)}${row('比較：馬単1点（全レース）', 'u', R)}${row('比較：三連単3点（全レース）', 'x', R)}</tbody></table></div><p class="m">翌朝に自動で答え合わせします。「比較」は、AIの一番出やすい目を機械的に買った場合の成績で、おすすめの買い方ではありません。「期待値で買う目」と「単勝が割安な馬」は、朝の予想と締め切り時のオッズで決めます（今日の馬場の反映は入りません）。${nk ? '「中穴狙い」は、朝の予想と締め切り時のオッズから決めた目で数えます。' : ''}${R.length < 300 ? 'レース数が少ないうちは、運で大きくぶれます。' : ''}</p>`;
+    return `<div class="scroll"><table class="lg"><thead><tr><th>買い方（1点100円）</th><th>レース</th><th>的中</th><th>収支</th><th>回収率</th></tr></thead><tbody>${nk ? row('中穴狙い（三連複・条件に合う目を全部）', 'm', lg.filter(r => r.r?.m)) : ''}${row('期待値で買う目（単勝）', 'f', lg.filter(r => r.r?.f))}${row('期待値で買う目（三連複）', 'y', lg.filter(r => r.r?.y))}${row('期待値で買う目（三連単）', 'z', lg.filter(r => r.r?.z))}${row('参考：三連複の200倍以上（買い目には入れていない）', 'h', lg.filter(r => r.r?.h))}${row('比較：前の期待値の式（単勝・馬単・馬連）', 'e', lg.filter(r => r.r?.e))}${row('シミュレーションだけの買い目（単勝・三連複・三連単）', 'i', lg.filter(r => r.r?.i))}${row('単勝が割安な馬の単勝', 'v', lg.filter(r => r.r?.v))}${row('比較：★4以上の三連複1点', 't', H)}${row('比較：三連複1点（全レース）', 't', R)}${row('比較：馬単1点（全レース）', 'u', R)}${row('比較：三連単3点（全レース）', 'x', R)}</tbody></table></div><p class="m">翌朝に自動で答え合わせします。「比較」は、AIの一番出やすい目を機械的に買った場合の成績で、おすすめの買い方ではありません。「期待値で買う目」と「単勝が割安な馬」は、朝の予想と締め切り時のオッズで決めます（今日の馬場の反映は入りません）。${nk ? '「中穴狙い」は、朝の予想と締め切り時のオッズから決めた目で数えます。' : ''}${R.length < 300 ? 'レース数が少ないうちは、運で大きくぶれます。' : ''}</p>`;
   }
   function drawTest() {
     const nk = st.tg === '南関', t = nk ? test : test.o, g = v => Math.exp(-v), x = v => Math.min(100, Math.max(0, v / 1.5 * 100)), best = t.ll.blend < t.ll.market && t.gain > 2 * t.se;

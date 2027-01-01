@@ -59,5 +59,24 @@
     return{三連複:go(T,l.t,TK.t),三連単:go(x3,l.x,TK.x)}}
   // 買う目：三連複・三連単とも期待値（確率×オッズ）1以上、50倍未満を全部
   const multi=C=>C?['三連複','三連単'].flatMap(t=>Object.entries(C[t]).filter(([,x])=>x.ev>=1&&x.o<50).map(([k,x])=>({t,k,...x})).sort((a,b)=>b.ev-a.ev)):[];
-  root.RaceSim={winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
+  // ---- 細かい展開シミュレーション（2027年1月〜）：オッズは使わない。馬ごとのムラ、逃げ馬の競り合い、位置を取れなかった逃げ馬、外を回る損、上がりの速さとペースを入れる ----
+  // H:[{e:先行力, q2:[実力, 走りのばらつき, 走数, 間隔, 上がり, 4角からの伸び]}] V:{...その競馬場の係数, c:全体の係数, uf, ug}
+  function prep2(H,V){const n=H.length,c=V.c,col=j=>dm(H.map(h=>h.q2[j])),dot=(a,b)=>a.reduce((t,x,i)=>t+x*b[i],0),e=H.map(h=>h.e??.5),E=dm(e),G=dm(H.map((_,i)=>n>1?i/(n-1):0)),s=col(0),SD=col(1).map(x=>x/c.k[0]),L3=col(4).map(x=>x/c.k[1]),TR=col(5).map(x=>x/c.k[2]),N=col(2),Rr=col(3),
+      FR=e.map(x=>x<.25?1:0),nf=FR.reduce((a,b)=>a+b,0),nfr=nf/n*5-1,F1=dm(FR),F2=dm(FR.map((x,i)=>x*G[i])),es=[...e].sort((a,b)=>a-b);
+    const fs=i=>[1,SD[i],N[i],Rr[i],E[i],Math.abs(E[i]),s[i],L3[i],G[i],n/10-1],sg=b=>H.map((_,i)=>Math.exp(dot(fs(i),b)));
+    return{v2:1,n,s,E,G,L3,FR,nf,nfr,pz:dot([1,e.filter(x=>x<.15).length,e.filter(x=>x<.3).length/n,es[0],es[1]??es[0],es[2]??es[0],n/10],V.pz),zs:V.zs,
+      m1:H.map((_,i)=>dot([E[i],s[i],G[i],E[i]*nfr,G[i]*E[i]*2,F1[i],F2[i],L3[i],SD[i]],V.b1)),m4:H.map((_,i)=>dot([s[i],E[i],G[i],L3[i],TR[i]],V.b4)),my:H.map((_,i)=>dot([s[i],SD[i],L3[i],TR[i],G[i],E[i]],V.by)),
+      g1:sg(V.g1),g4:sg(V.g4),gy:sg(V.gy).map(x=>x**c.gam*c.lam)}}
+  function run2(P,V,U,opt){const{n,s}=P,c=V.c,o=opt||{},pick=q=>q[Math.floor(U()*q.length)],b=V.by,B=V.b4,fr=(o.front||0)*V.uf,inn=(o.inn||0)*V.ug,z=o.z??(P.pz+P.zs*Math.sqrt(-2*Math.log(1-U()))*Math.cos(2*Math.PI*U()));
+    const r1=rank(P.m1.map((m,i)=>m+P.g1[i]*pick(c.q1))),d1=r1.map(x=>x-.5),ms=s.reduce((t,x,i)=>t+x*d1[i],0)/n;
+    const r4=rank(P.m4.map((m,i)=>m+B[5]*d1[i]+B[6]*d1[i]*z+B[7]*(s[i]*d1[i]-ms)+P.g4[i]*pick(c.q4))),ba=Math.max(P.nf-2,0);
+    const f=P.my.map((m,i)=>{const d=d1[i],d4=r4[i]-.5;return m+b[6]*d4+b[7]*d+b[8]*d*z+b[9]*P.L3[i]*z+b[10]*P.FR[i]*Math.max(d-P.E[i],0)+b[11]*(d<-.3?ba:0)+b[12]*s[i]*d4+b[13]*d4*P.nfr-fr*d-inn*P.G[i]+P.gy[i]*pick(c.qy)});
+    return{r1,r4,f,z}}
+  // シミュレーションの確率だけで出す、期待値（確率×オッズ）1以上の目。単勝100倍未満・三連複と三連単50倍未満（期待値で買う目と同じ条件）
+  // T:Map(1着*10000+(2着+1)*100+3着+1 → 回数) m:回数 win:1着の割合
+  function simbuys(T,m,win,nums,l){const n=nums.length;if(!l||!l.s||!l.t||!l.x||n<4)return null;const w=win.map(x=>(x*m+.5)/(m+.5*n)),v=w.map(x=>x**.85),W=v.reduce((a,b)=>a+b,0),A=m*.06,t3={},o=[],ad=(t,k,p,od,mx)=>{if(od>=1&&od<mx&&p*od>=1)o.push({t,k,p,o:od,ev:p*od})};
+    nums.forEach((x,i)=>ad('単勝',String(x),w[i],l.s[x],100));
+    for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(b!==a)for(let c=0;c<n;c++)if(c!==a&&c!==b){const p=((T.get(a*10000+(b+1)*100+c+1)||0)+A*w[a]*v[b]/(W-v[a])*v[c]/(W-v[a]-v[b]))/(m+A),q=[nums[a],nums[b],nums[c]],k=q.join('-'),kt=[...q].sort((x,y)=>x-y).join('-');t3[kt]=(t3[kt]||0)+p;ad('三連単',k,p,l.x[k],50)}
+    for(const k in t3)ad('三連複',k,t3[k],l.t[k],50);return o.sort((a,b)=>b.ev-a.ev)}
+  root.RaceSim={prep2,run2,simbuys,winv,wins,combo,multi,value,buys,VMAX,skew,cheap,dear,mid,prep,run,rank,dm,paceX,bias};if(typeof module!=='undefined')module.exports=root.RaceSim;
 })(typeof self!=='undefined'?self:globalThis);
