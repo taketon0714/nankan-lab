@@ -3,6 +3,7 @@
   const K = self.Keiba, S = self.RaceSim, $ = i => document.getElementById(i);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const pct = (x, d = 1) => (x * 100).toFixed(d) + '%', jd = s => `${+s.slice(5, 7)}/${+s.slice(8, 10)}`, wd = s => '日月火水木金土'[new Date(s + 'T00:00').getDay()];
+  const shut = s => { const m = +s.slice(0, -2) * 60 + +s.slice(-2) - 2; return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }; // ネット投票の締め切り：発走の2分前
   const clock = s => /^\d{3,4}$/.test(s) ? s.replace(/(\d\d)$/, ':$1') : '';
   const GATE = [, ['#fff', '#111'], ['#111', '#fff'], ['#d3122b', '#fff'], ['#1455b8', '#fff'], ['#f3cf1d', '#111'], ['#1c7f3c', '#fff'], ['#ee7d1a', '#111'], ['#f49ab9', '#111']];
   const cap = h => `<span class="f" style="background:${GATE[h.gate]?.[0] || '#fff'};color:${GATE[h.gate]?.[1] || '#111'}">${+h.num}</span>`;
@@ -73,7 +74,7 @@
     return `<small class="mv ${c}">${gap}分前 ${(+o).toFixed(1)}${c === 'dn' ? '<br>買われている' : c === 'up' ? '<br>人気が下降' : ''}</small>`;
   }
   function drawStamp(err) {
-    const r = cur?.r, l = r && liveOf(r), left = l ? toPost(r) : 0, w = !l ? '' : left > 0 ? `発走まで約${left < 60 ? left + '分' : Math.floor(left / 60) + '時間' + left % 60 + '分'}` : live.t.slice(11) >= clock(r.post).padStart(5, '0') ? '締め切り後のオッズ' : '発走時刻を過ぎました';
+    const r = cur?.r, l = r && liveOf(r), left = l ? toPost(r) - 2 : 0, w = !l ? '' : left > 0 ? `<b>締め切り ${shut(r.post)}</b>（あと約${left < 60 ? left + '分' : Math.floor(left / 60) + '時間' + left % 60 + '分'}）` : left > -2 ? '<b>締め切りました</b>' : live.t.slice(11) >= clock(r.post).padStart(5, '0') ? '締め切り後のオッズ' : '発走時刻を過ぎました';
     $('live').innerHTML = l ? `<b>オッズ ${esc(live.t.slice(5).replace('-', '/'))} 時点</b>　${w}　約2分ごとに更新` : err ? 'オッズを読み込めませんでした。少し待つと自動でやり直します。' : (r.key.slice(0, 10) > new Date(Date.now() + 324e5).toISOString().slice(0, 10) ? '前日発売のオッズは公式の配布データに入らないため、レース当日の最初の発走の約1時間前から出ます。それまでは、単勝の欄に自分で入れると期待値が出ます。' : 'このレースのオッズはまだ発売前か、取得前です');
     $('live').className = l ? 'on' : '';
     const f = r && live?.d?.[r.key]?.f, z = f && Object.entries(f).sort((x, y) => x[1][0] - y[1][0]).slice(0, 3); $('done').innerHTML = z?.length ? `<b>結果</b> ${z.map(([n, v]) => `<span class="bk">${v[0]}着 ${cap(r.runners.find(h => h.num === +n) || { num: n })}</span>`).join(' ')}` : '';
@@ -105,7 +106,7 @@
     $('title').textContent = `${r.venue} ${r.no}R　${r.dist}m`;
     { const n = starOf(r), s = G.t.stars[n - 1]; $('conf').innerHTML = `${stars(n)} <b>${WORD[n]}</b>　<span>${esc(r.venue)}の過去の★${n}では、1位の馬が${pct((G.v?.s[n - 1] || s).単勝[0], 0)}勝っています</span>`;
       const u = upset(r); $('ups').innerHTML = u ? `<span class="up${u.v >= 4 ? ' hi' : ''}">波乱度 ${u.v}</span> <b>${UW[u.v]}</b>　<span>三連複が100倍以上つく見込み ${pct(u.p, 0)}</span>` : ''; }
-    $('cond').textContent = [r.cls, clock(r.post) && clock(r.post) + '発走', r.turn + '回り', r.going && '馬場 ' + r.going, r.runners.length + '頭'].filter(Boolean).join('・');
+    $('cond').textContent = [r.cls, clock(r.post) && `${clock(r.post)}発走（締め切り ${shut(r.post)}）`, r.turn + '回り', r.going && '馬場 ' + r.going, r.runners.length + '頭'].filter(Boolean).join('・');
     calc();
   }
   function calc(quiet) {
