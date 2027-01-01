@@ -127,7 +127,7 @@
     // 期待値：三連単の売れ方も入れた式。まだ三連単が売れていないときは前からの式
     const lo = liveOf(r), vw = sim.win.map(x => (x * sim.m + 0.5) / (sim.m + L.length * 0.5)), VE = full && !hand && lo ? S.value(old.win.map(x => (x * old.m + 0.5) / (old.m + L.length * 0.5)), nums, { ...lo, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }) : null, HQ = L.map(h => ({ num: h.num, rs: h.q?.[0], sty: h.q?.[1], gt: h.q?.[2], r2: h.q?.[3] })), CB = full && !hand && lo ? S.combo(HQ, lo) : null, WV = full && !hand && lo ? S.winv(HQ, { x: lo.x, s: Object.fromEntries(nums.map((n, i) => [n, odds[i]])) }, { front: setting('front'), inn: setting('inn') }) : null, fair2 = WV ? nums.map(n => WV[n].p) : VE?.単勝 ? nums.map(n => VE.単勝[n].p) : fair;
     cur = { r, L, odds, full, fair: fair2, value: WV, buys: [...S.wins(WV, r.dist), ...S.multi(CB, r.dist)], P, old, P2, V2, dev, p: sim.win, top3: sim.top3, tk: K.tickets(sim, nums), hand, ev: hand ? {} : { ...fairEV(r, st.how === 'sim' ? old : { T: sim.T, m: sim.m, win: sim.win }, nums), ...(VE ? Object.fromEntries(Object.entries(VE).filter(([t]) => t !== '単勝')) : {}), ...(CB || {}) } };
-    drawValue(); drawPick(); drawAsk(); drawFlow(); drawSim(); drawToday(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
+    drawValue(); drawPick(); drawAsk(); drawFlow(); drawToday(); drawTrend(); drawList(); drawTickets(); drawStamp(); if (!same) stage();
   }
   // 展開シミュレーションを1万回
   const opt = () => ({ z: st.pace === '' ? undefined : +st.pace, front: setting('front'), inn: setting('inn') });
@@ -147,15 +147,6 @@
     const pace = [st.pace !== '' ? { '1.3': '速い（指定）', '0': 'ふつう（指定）', '-1.3': '遅い（指定）' }[st.pace] : dev.fast - dev.slow > 0.12 ? '速め' : dev.slow - dev.fast > 0.12 ? '遅め' : '平均くらい', st.pace !== '' ? '' : pc.map(x => x[0] + ' ' + pct(x[1], 0)).join('・')], k = one[0], tri = [Math.floor(k / 1e4), Math.floor(k / 100) % 100 - 1, k % 100 - 1].filter(i => i >= 0);
     const row = a => a.map(i => cap(L[i])).join('');
     $('flow').innerHTML = `<div><small>最初に前へ行きそう</small><p>${row(lead.slice(0, 3))}</p><small>先頭になった割合 ${lead.slice(0, 3).map(i => pct(dev.lead[i], 0)).join('・')}</small></div><div><small>4コーナーで前にいる</small><p>${row(four.slice(0, 4))}</p><small>平均の位置が前の順</small></div><div><small>1着が多い</small><p>${row(win.slice(0, 3))}</p><small>${win.slice(0, 3).map(i => pct(dev.win[i], 0)).join('・')}</small></div><div><small>ペース</small><p class="big">${pace[0]}</p><small>いつも先頭争いをする馬${nige}頭、前めの馬${senko}頭${pace[1] ? '<br>' + pace[1] : ''}</small></div><div><small>一番多かった決着</small><p>${row(tri)}</p><small>1万回のうち${one[1].toLocaleString()}回</small></div>`;
-  }
-  // シミュレーションだけの予想と買い目：「期待値で買う目」とは混ぜない
-  function drawSim() {
-    const { r, L, dev, V2, P2, odds } = cur, t = test.sim2, g = t[G.nk ? 'nk' : 'o'];
-    if (!V2) { $('simb').innerHTML = '<h3>シミュレーションだけの予想</h3><p class="m">新しいシミュレーションは、次の予想の更新から使います。今は前のシミュレーションで表示しています。</p>'; return; }
-    const by = L.map((_, i) => i).sort((a, b) => dev.win[b] - dev.win[a]), nums = L.map(h => h.num), T3 = K.tickets({ T: dev.T, m: dev.m }, nums).三連複.slice(0, 3), mu = L.map((_, i) => i).sort((a, b) => P2.gy[b] - P2.gy[a]).slice(0, 2);
-    const bk = (k, t, s) => `<span class="bk">${String(k).split('-').map(n => capOf(+n)).join(`<i>${t === '三連単' ? '→' : '-'}</i>`)}<small>${s}</small></span>`;
-    const line = (nm, h, e = '') => `<div class="bt"><b>${nm}</b><div>${h}</div><small>${e}</small></div>`;
-    $('simb').innerHTML = `<h3>シミュレーションだけの予想</h3><p class="m">オッズは使わず、1万回走らせた結果だけで出しています。展開を見るためのもので、買い目は上の「期待値で買う目」を見てください。</p>${line('勝つ回数が多い', by.slice(0, 4).map(i => bk(L[i].num, '', pct(dev.win[i], 0))).join(''))}${line('三連複で多い', T3.map(x => bk(x[0], '', pct(x[1]))).join(''))}${line('ムラが大きい', mu.map(i => bk(L[i].num, '', '3着以内 ' + pct(dev.top3[i], 0))).join(''), '好走と大敗の差が大きい馬')}<p class="m">${G.nk ? '南関' : '南関以外'}の過去の成績：1位の的中${pct(t.top[G.nk ? 'nk' : 'o'].hit, 0)}、その単勝の回収率${pct(t.top[G.nk ? 'nk' : 'o'].roi, 0)}、三連複の上位3点のどれかが的中${pct(t.top[G.nk ? 'nk' : 'o'].t3, 0)}。</p>`;
   }
   function drawToday() {
     const t = cur0, base = D.trend?.[cur.r.venue]?.base, nm = ['4コーナーで前', '4コーナーで後ろ', '内の馬番', '外の馬番'], d = live?.d?.[cur.r.key], now = d && (d.g || d.w) ? `今の馬場 <b>${esc(d.g || '–')}</b>${d.w ? '・' + esc(d.w) : ''}` : '';
